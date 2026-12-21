@@ -8,8 +8,8 @@ Drift through a rainy Seoul, jump between islands and race along a tilted orbita
 
 ## Start a race
 
-- **Solo** — Download [VECTRAIL.html](https://github.com/melodysdreamj/vectrail/releases/download/v1.0.0/VECTRAIL.html) and open it in a browser. You can also open `ui/index.html` from a checkout.
-- **Multiplayer** — A server administrator installs [vectrail-1.0.0.zip](https://github.com/melodysdreamj/vectrail/releases/download/v1.0.0/vectrail-1.0.0.zip) from the Apps section in Leafen. Open VECTRAIL, select a track and choose **Multiplayer → Create room**. Other members can join with the eight-character code.
+- **Solo** — Download [VECTRAIL.html](https://github.com/melodysdreamj/vectrail/releases/download/v1.0.1/VECTRAIL.html) and open it in a browser. You can also open `ui/index.html` from a checkout.
+- **Multiplayer** — A server administrator installs [vectrail-1.0.1.zip](https://github.com/melodysdreamj/vectrail/releases/download/v1.0.1/vectrail-1.0.1.zip) from the Apps section in Leafen. Open VECTRAIL, select a track and choose **Multiplayer → Create room**. Other members can join with the eight-character code.
 - **Guests** — If the server allows guest links, the host can invite up to three guests for two hours. Everyone needs access to the server. The host runs the simulation and must keep the game open. Computer drivers take empty seats.
 
 The globe menu offers 58 languages. The standalone game starts in Korean. The Leafen edition uses the account language when available. Some translations are machine-assisted.
@@ -59,3 +59,9 @@ leafen app build . -o ../vectrail-unsigned.zip
 ```
 
 The CLI compiles the Go worker to WebAssembly and bundles the browser files from `ui/`. A local build is unsigned. The game renders projected road geometry, layered scenery and vehicle sprites in Canvas 2D. The app uses fullscreen and clipboard write for player actions. See the [asset and SDK notices](ui/notice.txt) for included components.
+
+To refresh the offline data after editing `ui/cars.png`, `tools/languages.json` or the locale files, run `node tools/pack-data.cjs` before building. This script only embeds the PNG and JSON data. A checkout already includes these two generated files.
+
+## License and support
+
+The original contributions are available under the [MIT License](LICENSE). The [notices](ui/notice.txt) identify the Leafen SDK, Go runtime and Aervoltis components. [Report a problem](https://github.com/melodysdreamj/vectrail/issues) with the device, browser and steps to reproduce it. Keep room links private.
