@@ -1,0 +1,3 @@
+VECTRAIL 1.0.0
+The Leafen bridge and worker host bindings use the Leafen app SDK under Apache-2.0. See sdk-license.txt. The Go runtime is covered by go-license.txt. The non-module bridge adaptation, language references and parts of the room protocol are based on Aervoltis. See aervoltis-license.txt.
+The skyline, island, orbit, menu artwork and vehicle atlas were generated for VECTRAIL with OpenAI image generation. Track geometry, visual effects, vehicle simulation, sound and music are generated at runtime. No remote media is loaded.
