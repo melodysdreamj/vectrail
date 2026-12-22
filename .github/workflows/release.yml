@@ -1,0 +1,134 @@
+# Checks, builds, signs and publishes a version when its tag is pushed:
+#
+#   git tag v1.2.3 && git push origin v1.2.3
+#
+# The job that signs waits until a person approves it (the environment
+# "release"), and only that job can read the key. Run by hand, the workflow does
+# everything but that job: a trial, with a key made up on the spot.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: release-${{ github.ref }}
+env:
+  # Leafen 0.10.2. For a newer one: docker buildx imagetools inspect ghcr.io/leafen-org/leafen:<version>
+  LEAFEN_IMAGE: ghcr.io/leafen-org/leafen@sha256:eb20ad6f70d7a0b9957dc516ae97f14ece4ab147b6651c47554f97382f88018f
+  LEAFEN_OUTWARD_CONNECTIONS: "off"
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      name: ${{ steps.build.outputs.name }}
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is this version, on main
+        if: github.event_name == 'push'
+        run: |
+          version=$(jq -r .version leafen-service-app.json)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "the tag $GITHUB_REF_NAME isn't the manifest's version v$version" >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "the tag's commit isn't on main" >&2
+            exit 1
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: worker/go.mod
+          cache: false
+      - name: Leafen
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          docker create --name leafen-cli "$LEAFEN_IMAGE" /usr/local/bin/leafen
+          docker cp leafen-cli:/usr/local/bin/leafen "$RUNNER_TEMP/bin/leafen"
+          docker rm leafen-cli
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Checks
+        run: |
+          node tools/check.cjs
+      - name: Build
+        id: build
+        run: |
+          name=$(jq -r '"\(.slug)-\(.version)"' leafen-service-app.json)
+          mkdir -p "$RUNNER_TEMP/out"
+          leafen app build . -o "$RUNNER_TEMP/out/$name.unsigned.zip"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum < "$RUNNER_TEMP/out/$name.unsigned.zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: The game in one page
+        run: |
+          node tools/one-file.cjs "$RUNNER_TEMP/out/VECTRAIL.html"
+      - name: Try the signing with made-up keys
+        timeout-minutes: 5
+        run: node .github/trial.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/out
+          if-no-files-found: error
+          retention-days: 40
+
+  sign:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+    env:
+      NAME: ${{ needs.build.outputs.name }}
+      SHA256: ${{ needs.build.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/out
+      - name: Leafen
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          docker create --name leafen-cli "$LEAFEN_IMAGE" /usr/local/bin/leafen
+          docker cp leafen-cli:/usr/local/bin/leafen "$RUNNER_TEMP/bin/leafen"
+          docker rm leafen-cli
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Sign
+        timeout-minutes: 5
+        run: |
+          echo "$SHA256  $RUNNER_TEMP/out/$NAME.unsigned.zip" | sha256sum --check
+          node .github/sign.mjs "$RUNNER_TEMP/out/$NAME.unsigned.zip" "$RUNNER_TEMP/out/$NAME.zip"
+        env:
+          LEAFEN_KEY: ${{ secrets.LEAFEN_KEY }}
+          LEAFEN_KEY_PASSPHRASE: ${{ secrets.LEAFEN_KEY_PASSPHRASE }}
+      - name: What Leafen's list of apps asks for
+        run: |
+          leafen app publish "$RUNNER_TEMP/out/$NAME.zip" --screenshots screenshots --listed \
+            --package-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$NAME.zip" \
+            -o "$RUNNER_TEMP/catalog"
+      - name: Release
+        run: |
+          cd "$RUNNER_TEMP/out"
+          sha256sum "$NAME.zip" > SHA256SUMS
+          {
+            jq -r .changes.en "$GITHUB_WORKSPACE/leafen-service-app.json"
+            printf '\n**Package SHA-256** `%s`\n' "$(cut -d' ' -f1 SHA256SUMS)"
+          } > notes.md
+          title=$(jq -r '"\(.name | if type == "object" then .en else . end) \(.version)"' "$GITHUB_WORKSPACE/leafen-service-app.json")
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$title" --notes-file notes.md \
+            "$NAME.zip" SHA256SUMS VECTRAIL.html "$GITHUB_WORKSPACE"/screenshots/desktop-* "$GITHUB_WORKSPACE"/screenshots/mobile-*
+        env:
+          GH_TOKEN: ${{ github.token }}

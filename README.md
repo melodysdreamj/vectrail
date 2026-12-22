@@ -114,6 +114,10 @@ Pictures are WebP files in `ui/art` and are loaded only when a screen needs them
 
 Opened straight from a folder, `ui/index.html` shows the Canvas 2D view, because browsers keep local pictures away from WebGL. Use `VECTRAIL.html` or a local web server for the 3D world.
 
+### Release
+
+Put the version and `changes` in `leafen-service-app.json` on `main`, then push its tag, such as `v1.2.3`. GitHub Actions ([release.yml](.github/workflows/release.yml)) checks and builds the tag, waits for a person to approve the signing, signs the package and publishes the release with its SHA-256, the one-page game and the pictures in `screenshots/`. The key is a secret of the `release` environment, which only the approved job can read. Run by hand, the workflow is a trial: it does all but the signing with the real key and the release.
+
 ## License and support
 
 The original contributions are available under the [MIT License](LICENSE). The [notices](ui/notice.txt) identify the Leafen SDK, Go runtime and Aervoltis components. [Report a problem](https://github.com/melodysdreamj/vectrail/issues) with the device, browser and steps to reproduce it. Keep room links private.
