@@ -4,9 +4,12 @@ const test = require('node:test'),
   assert = require('node:assert'),
   crypto = require('node:crypto'),
   fs = require('node:fs'),
+  os = require('node:os'),
   path = require('node:path'),
-  vm = require('node:vm');
-const { person, PEOPLE, V } = require('./bots.cjs');
+  vm = require('node:vm'),
+  { spawnSync } = require('node:child_process');
+const { person, PEOPLE, V } = require('./bots.cjs'),
+  { load } = require('./rules.cjs');
 const root = path.join(__dirname, '..'),
   ui = path.join(root, 'ui'),
   read = (f) => fs.readFileSync(path.join(root, f), 'utf8'),
@@ -15,7 +18,10 @@ const root = path.join(__dirname, '..'),
 const GIFTS = [...V.EVENT_GIFTS, ...V.STAR_GIFTS.map((r) => r[1]), ...V.FX_GIFTS.map((r) => r[1]), ...V.FEATS.map((r) => r[2])];
 
 // Course, car, ticks, finish time and a digest of the whole race, taken from
-// version 1.0.1. Ranked and online races must never leave these numbers.
+// version 1.0.1. Ranked and online races must never leave these numbers. They
+// were taken on Windows and hold to the last digit only there: sines and powers
+// round differently elsewhere. So 1.0.1's own rules, from its tag, drive the
+// same races beside today's on any system.
 const STOCK = [
   [0, 0, 10839, '87.28', '43025e6488b638bb'],
   [0, 1, 10728, '85.60', '39a568ea1ceba8a3'],
@@ -27,26 +33,37 @@ const STOCK = [
   [2, 1, 11411, '88.11', '68a525151e550766'],
   [2, 2, 11999, '84.79', '2747b173f9a3ef6c'],
 ];
-test('standard cars drive exactly as in version 1.0.1', () => {
-  for (const [t, rig, ticks, time, digest] of STOCK) {
-    const g = V.race(t, [[rig, 1, 2, 3], rig === 2 ? [1, 2, 0, 1] : undefined]),
-      r = V.dice(t * 100 + rig * 10),
-      h = crypto.createHash('sha1');
-    let k = [0, false, false, false],
-      n = 0;
-    while (!g.end) {
-      if (n % 6 === 0) {
-        const q = V.robot(g, g.cars[0]);
-        k = [q[0] > 0.25 ? 1 : q[0] < -0.25 ? -1 : 0, q[1] || r() < 0.1, q[2] || r() < 0.15, r() < 0.02];
-      }
-      V.step(g, [k, rig === 2 ? [-k[0], k[2], k[1], false] : undefined], 0.01);
-      if (n++ % 50 === 0) h.update(JSON.stringify(g));
+function stockRace(rules, t, rig) {
+  const g = rules.race(t, [[rig, 1, 2, 3], rig === 2 ? [1, 2, 0, 1] : undefined]),
+    r = V.dice(t * 100 + rig * 10),
+    h = crypto.createHash('sha1');
+  let k = [0, false, false, false],
+    n = 0;
+  while (!g.end) {
+    if (n % 6 === 0) {
+      const q = rules.robot(g, g.cars[0]);
+      k = [q[0] > 0.25 ? 1 : q[0] < -0.25 ? -1 : 0, q[1] || r() < 0.1, q[2] || r() < 0.15, r() < 0.02];
     }
-    h.update(JSON.stringify(g));
-    assert.deepEqual([n, g.cars[0].done.toFixed(2), h.digest('hex').slice(0, 16)], [ticks, time, digest], `course ${t}, car ${rig}`);
+    rules.step(g, [k, rig === 2 ? [-k[0], k[2], k[1], false] : undefined], 0.01);
+    if (n++ % 50 === 0) h.update(JSON.stringify(g));
+  }
+  h.update(JSON.stringify(g));
+  return [n, g.cars[0].done.toFixed(2), h.digest('hex').slice(0, 16)];
+}
+test('standard cars drive exactly as in version 1.0.1', { skip: process.platform !== 'win32' && 'the numbers were taken on Windows' }, () => {
+  for (const [t, rig, ...told] of STOCK) assert.deepEqual(stockRace(V, t, rig), told, `course ${t}, car ${rig}`);
+});
+const old = spawnSync('git', ['show', 'v1.0.1:ui/sim.js'], { cwd: root, encoding: 'utf8' });
+test("standard cars drive exactly as 1.0.1's own rules", { skip: old.status !== 0 && 'needs git and the tag v1.0.1' }, () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'vectrail-'));
+  try {
+    fs.writeFileSync(path.join(folder, 'sim.js'), old.stdout);
+    const before = load(folder);
+    for (const [t, rig] of STOCK) assert.deepEqual(stockRace(V, t, rig), stockRace(before, t, rig), `course ${t}, car ${rig}`);
+  } finally {
+    fs.rmSync(folder, { recursive: true });
   }
 });
-
 // ---- effects --------------------------------------------------------------
 // The smallest build that brings an effect out
 function buildFor(e) {
