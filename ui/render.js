@@ -7,16 +7,34 @@ let W = 0,
   FX = 1,
   tex = [],
   art = {},
-  readyArt = false;
+  readyArt = false,
+  flatReady = null;
 const createLayer = (w, h) => {
   let c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   return c;
 };
+// The WebGL view is preferred. Everything below also works without it, so a
+// missing or lost context falls back to this Canvas 2D renderer.
+const viewEl = document.querySelector('#gl'),
+  namesEl = document.querySelector('#names');
+function useGL(on) {
+  viewEl.hidden = !on;
+  screenEl.hidden = on;
+  document.body.classList.toggle('deep', on);
+  namesEl.textContent = '';
+  fit();
+}
 function fit() {
   let w = innerWidth,
     h = innerHeight;
+  if (gl3d.on) {
+    const k = Math.min(devicePixelRatio || 1, 3840 / Math.max(w, h), 3);
+    gl3d.resize(Math.round(w * k), Math.round(h * k));
+    W = screenEl.width = H = screenEl.height = 16;
+    return;
+  }
   D = Math.min(devicePixelRatio || 1, (opts.low ? 1024 : 1770) / Math.max(w, h), 2);
   W = screenEl.width = Math.round(w * D);
   H = screenEl.height = Math.round(h * D);
@@ -51,33 +69,68 @@ function glow(c, x, y, w, h, col, opacity = 1) {
   c.fillRect(-1, -1, 2, 2);
   c.restore();
 }
-const imgLoad = (src) =>
-  new Promise((resolve, reject) => {
-    const i = new Image();
-    i.onload = () => resolve(i);
-    i.onerror = reject;
-    i.src = src;
-  });
 async function graphics() {
-  const names = ['seoul', 'island', 'orbit', 'grid', 'cars'];
+  try {
+    // Pictures of a page opened from a folder cannot become WebGL textures
+    const on = !assets.folder() && await gl3d.start(viewEl, {
+      lost() {
+        giveUp('VECTRAIL: WebGL context lost, using Canvas 2D.');
+      },
+      back() {
+        useGL(true);
+        if (stage === 'home' && !panel) home();
+      },
+      world: courses[track].world,
+    });
+    if (on) {
+      await assets.load('title' + courses[track].world);
+      useGL(true);
+      readyArt = true;
+      return;
+    }
+  } catch (error) {
+    console.warn('VECTRAIL: WebGL2 renderer unavailable, using Canvas 2D.', error);
+  }
+  await flat();
+  readyArt = true;
+}
+function flat() {
+  return (flatReady = flatReady || flatArt());
+}
+async function flatArt() {
   await Promise.all(
-    names.map(async (n) => (art[n] = await imgLoad(n === 'cars' ? carURI : n + '.png'))),
+    ['seoul', 'island', 'orbit', 'cars'].map(async (n) => (art[n] = (await assets.load('flat' + n)) || createLayer(1536, 1024))),
   );
-  // Cache each paint once so changing camera yaw costs only one sprite draw.
-  for (let side of [0, 1]) {
-    let [x, y, w, h] = side ? [277, 533, 940, 483] : [353, 17, 830, 465];
-    let layer = createLayer(w, h),
-      c = layer.getContext('2d', { willReadFrequently: true });
-    c.drawImage(art.cars, x, y, w, h, 0, 0, w, h);
+  tex = [[], []];
+  let dust = createLayer(384, 384),
+    c = dust.getContext('2d'),
+    img = c.createImageData(384, 384);
+  for (let i = 0; i < img.data.length; i += 4) {
+    let v = Math.random() * 220;
+    img.data.set([v, v, v, Math.random() * 42], i);
+  }
+  c.putImageData(img, 0, 0);
+  art.grit = ctx.createPattern(dust, 'repeat');
+}
+// Each paint is mixed once, when a car first shows it. Changing the angle of a
+// car then costs only one picture.
+function painted(side, k) {
+  if (tex[side][k]) return tex[side][k];
+  let [x, y, w, h] = side ? [277, 533, 940, 483] : [353, 17, 830, 465],
+    layer = createLayer(w, h),
+    c = layer.getContext('2d', { willReadFrequently: true });
+  c.drawImage(art.cars, x, y, w, h, 0, 0, w, h);
+  let o = layer;
+  try {
     const orig = c.getImageData(0, 0, w, h);
-    tex[side] = paints.map((col, k) => {
-      let o = createLayer(w, h),
-        g = o.getContext('2d'),
-        rgb = col
+    {
+      o = createLayer(w, h);
+      let g = o.getContext('2d'),
+        rgb = paints[k]
           .slice(1)
           .match(/../g)
           .map((v) => parseInt(v, 16));
-      let b = new ImageData(new Uint8ClampedArray(orig.data), w, h),
+      let b = orig,
         a = b.data;
       for (let i = 0; i < a.length; i += 4) {
         let r = a[i],
@@ -96,23 +149,71 @@ async function graphics() {
         }
       }
       g.putImageData(b, 0, 0);
-      return o;
-    });
+    }
+  } catch {
+    // A page opened from a folder may not read pictures; a wash of colour
+    // over the drawn car needs no reading
+    if (k) {
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = paints[k];
+      c.fillRect(0, 0, w, h);
+      c.globalCompositeOperation = 'destination-in';
+      c.drawImage(art.cars, x, y, w, h, 0, 0, w, h);
+    }
   }
-  let dust = createLayer(384, 384),
-    c = dust.getContext('2d'),
-    img = c.createImageData(384, 384);
-  for (let i = 0; i < img.data.length; i += 4) {
-    let v = Math.random() * 220;
-    img.data.set([v, v, v, Math.random() * 42], i);
+  return (tex[side][k] = o);
+}
+// Names float above the other human drivers
+function nameTags(all) {
+  const list = all.filter((v, i) => !all.some((o, j) => j !== i && (o.c.z < v.c.z || (o.c.z === v.c.z && j < i)) && Math.abs(o.x - v.x) * innerWidth < 62 && Math.abs(o.y - v.y) * innerHeight < 20));
+  while (namesEl.children.length < list.length) namesEl.append(document.createElement('span'));
+  [...namesEl.children].forEach((el, i) => {
+    const v = list[i];
+    el.hidden = !v;
+    if (!v) return;
+    const text = driver(v.c);
+    if (el.textContent !== text) el.textContent = text;
+    el.style.transform = `translate(${v.x * innerWidth}px,${v.y * innerHeight}px) translate(-50%,-100%)`;
+  });
+}
+// Animated title picture and garage turntable
+let menuFrame = 0;
+function menuView(now) {
+  if (!gl3d.on || document.hidden) return;
+  try {
+    if ($('preview')) {
+      const [load, parts] = shown(),
+        need = assets.BODIES[assets.bodyOf(load, parts && parts[4] != null)];
+      if (assets.ready(need) || need.tried) gl3d.garage($('preview'), load, now, parts);
+      else assets.all(need).then(() => (need.tried = true));
+    }
+    if (!$('bg').hidden) {
+      const world = courses[track].world;
+      if (!assets.pics['title' + world]) assets.load('title' + world);
+      gl3d.title(world, now);
+    }
+    // Compiling can hold up a frame, so it waits for a panel over the picture
+    if (++menuFrame % (panel && !$('preview') ? 8 : 40) === 0) gl3d.idle(track);
+  } catch (error) {
+    giveUp(error);
   }
-  c.putImageData(img, 0, 0);
-  art.grit = ctx.createPattern(dust, 'repeat');
-  readyArt = true;
+}
+// Any unexpected renderer error ends in the Canvas 2D view, never in a black page
+function giveUp(error) {
+  if (error instanceof Error) console.error(error);
+  else console.warn(error);
+  gl3d.stop();
+  useGL(false);
+  flat().then(() => {
+    if (panel === 'garage') garage();
+    else if (stage === 'home' && !panel) home();
+    else if (stage === 'race') scene(active, idx);
+  });
 }
 function sky(t, z, tilt, skyline) {
-  let im = art[courses[t].img],
-    orbit = t === 2;
+  const world = courses[t].world;
+  let im = art[['seoul', 'island', 'orbit'][world]],
+    orbit = world === 2;
   let sc = orbit
     ? Math.max((H * 1.05 + W * 0.42) / im.height, (W * 1.15) / im.width)
     : Math.max((W * 1.12) / im.width, (H * 0.64) / im.height);
@@ -126,9 +227,9 @@ function sky(t, z, tilt, skyline) {
     ctx.rotate(tilt * 0.54);
     ctx.drawImage(im, -w * 0.5 - dx * 0.25, -h * 0.5, w, h);
   } else {
-    let y = Math.min(-1, skyline - h * (t ? 0.66 : 0.7)),
+    let y = Math.min(-1, skyline - h * (world ? 0.66 : 0.7)),
       x = (W - w) / 2 - dx;
-    let at = t ? 0.72 : 0.78;
+    let at = world ? 0.72 : 0.78;
     ctx.drawImage(im, 0, 0, im.width, im.height * at, x, y, w, h * at + 0.6);
     ctx.drawImage(
       im,
@@ -146,17 +247,18 @@ function sky(t, z, tilt, skyline) {
 }
 function project(g, me) {
   const t = g.t,
+    place = courses[t].world,
     z = me.z,
     world = [],
     bank = roll(t, z),
-    split = t === 1 ? fork(z) : 0;
+    split = fork(z, t);
   let yaw = 0,
     center = 0,
     prev = 0;
   let f = FX * (0.98 - me.v * 0.00018 - (me.boost ? 0.045 : 0));
   const base = height(t, z),
     slope = cap((height(t, z + 24) - base) / 24, -0.07, 0.07);
-  let horizon = H * (t === 1 ? 0.355 : 0.37) + slope * f * 0.38;
+  let horizon = H * (place === 1 ? 0.355 : 0.37) + slope * f * 0.38;
   let eye = 2.66 + (FX / H < 0.7 ? 1.9 : 0) + me.air * 9;
   horizon -= me.air * H * 0.157;
   const behind = 5.85,
@@ -170,13 +272,13 @@ function project(g, me) {
     let delta = d - prev;
     prev = d;
     center += yaw * delta;
-    yaw += bend * delta * (t === 2 ? 0.0061 : 0.0049) * cap(1 - d / 650);
+    yaw += bend * delta * (place === 2 ? 0.0061 : 0.0049) * cap(1 - d / 650);
     let y = horizon + (eye + base - h + slope * d * (1 - me.air) + (me.lane > 0 ? split * 4 : 0)) * k;
-    if (t === 2) y -= FX * 0.18 * Math.sin(Math.PI * cap(d / 360)) ** 2 * Math.abs(bend);
+    if (place === 2) y -= FX * 0.18 * Math.sin(Math.PI * cap(d / 360)) ** 2 * Math.abs(bend);
     let x = W / 2 + (center - camX) * k;
     let tilt = (bank - roll(t, s)) * 0.76;
-    let a = t === 1 ? island(s) : 0;
-    world.push({ x, y, k, d, s, tilt, bend, split: t === 1 ? fork(s) : 0, gap: t === 1 && a < 178, a });
+    let a = place === 1 ? island(s, t) : 0;
+    world.push({ x, y, k, d, s, tilt, bend, split: fork(s, t), gap: place === 1 && a < 178, a });
   }
   return { world, horizon, bank };
 }
@@ -335,8 +437,9 @@ function roadside(t, p, q) {
     }
   }
 }
-function beacon(t, p, q) {
-  let gap = courses[t].len / 6,
+function beacon(C, p, q) {
+  const t = courses[C].world;
+  let gap = courses[C].len / 6,
     n = Math.floor(q.s / gap);
   if (n === Math.floor(p.s / gap) || mod(n, 6) === 0 || p.d > 265 || p.gap || p.split > 0) return;
   let k = p.k,
@@ -450,9 +553,36 @@ function gate(t, p, q) {
         if ((j + m) % 2 === 0) ctx.fillRect(s * 5.1 + s * j * 0.36, -6.86 + m * 0.36, 0.36 * s, 0.36);
   ctx.restore();
 }
-
+// Choice gates and the next post of a checkpoint run
+function choice(g, p, q) {
+  const list = (g.gates || []).filter((v) => v.z >= p.s && v.z < q.s).map((v) => [v.set.map((id) => [PERKS[id].hue, PERKS[id].id]), (i) => laneX(v.set.length, i)]);
+  const post = g.ev && g.ev.kind === 'check' ? g.ev.next * (courses[g.t].len / POSTS) : -1;
+  if (post >= p.s && post < q.s) list.push([[['#a7ec1c', 'clock'], ['#a7ec1c', 'clock']], (i) => i * 12 - 6]);
+  for (const [set, at] of list)
+    set.forEach(([col, id], i) => {
+      const [x, y] = point(p, at(i)),
+        k = p.k;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(k, k);
+      ctx.fillStyle = col + '30';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 0.12;
+      ctx.beginPath();
+      ctx.rect(-1.7, -4, 3.4, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.translate(-1.2, -3.4);
+      ctx.scale(0.1, 0.1);
+      ctx.fillStyle = '#fff';
+      ctx.fill(new Path2D(ICONS[id]), 'evenodd');
+      ctx.restore();
+    });
+}
 function roads(g, me, world, horizon) {
-  let t = g.t;
+  // t: world, C: course
+  const C = g.t;
+  let t = courses[C].world;
   // Painter's algorithm, with a single open span over the strait.
   for (let i = world.length - 2; i >= 0; i--) {
     const p = world[i],
@@ -483,7 +613,7 @@ function roads(g, me, world, horizon) {
           strip(p, q, -7.26, -7.1, t === 2 ? '#ff9122' : '#e0ebf4', 0, side);
         if (t !== 1 || !side || side === 1)
           strip(p, q, 7.1, 7.26, t === 2 ? '#ff9122' : '#e0ebf4', 0, side);
-        const n = pad(t, p.s);
+        const n = pad(C, p.s);
         if (n != null && (!side || n * side > 0)) {
           strip(p, q, n - 1.56, n + 1.56, '#0dc9ee', 0, side);
           strip(p, q, n - 1.3, n + 1.3, '#0668bf', 0, side);
@@ -508,7 +638,12 @@ function roads(g, me, world, horizon) {
             );
           }
         }
-        if (mod(p.s, courses[t].len) < 2)
+        const r = courses[C].marks && mark(C, p.s);
+        if (r && r[1] === 2) {
+          strip(p, q, -3.4, 3.4, '#ffb02e', 0.9 * cap((mod(p.s, courses[C].len / courses[C].marks.length) - r[2]) / 24));
+          strip(p, q, -2.6, 2.6, '#7a3a10', 0.9 * cap((mod(p.s, courses[C].len / courses[C].marks.length) - r[2]) / 24));
+        }
+        if (mod(p.s, courses[C].len) < 2)
           for (let n = -8; n < 8; n++)
             strip(p, q, n, n + 1, (Math.floor(p.s) + n) % 2 === 0 ? '#fbfbff' : '#111426', 0, side);
       }
@@ -555,7 +690,7 @@ function roads(g, me, world, horizon) {
           b + 2.4 * k,
         );
       }
-      if (t === 1 && p.a > 1762 && p.a < 1796 && Math.floor(p.s / 8) !== Math.floor(q.s / 8)) {
+      if (t === 1 && p.a > courses[C].iso[1] - 38 && p.a < courses[C].iso[1] - 4 && Math.floor(p.s / 8) !== Math.floor(q.s / 8)) {
         for (let x of [-4, 0, 4]) {
           let [u, b] = point(p, x),
             k = p.k;
@@ -581,8 +716,9 @@ function roads(g, me, world, horizon) {
       rail(t, p, q, right, side, right === 0);
     }
     roadside(t, p, q);
-    gate(t, p, q);
-    beacon(t, p, q);
+    gate(C, p, q);
+    beacon(C, p, q);
+    choice(g, p, q);
   }
   if (!opts.low) {
     ctx.save();
@@ -624,7 +760,7 @@ function drawVehicle(c, x, y, w, player, track, shadowY, time) {
   if (w < 1 || x < -w || x > W + w) return;
   const drift = Math.abs(c.drift) > 0.33,
     face = drift ? Math.sign(c.drift) : 1;
-  let body = tex[+drift][c.load[1]],
+  let body = painted(+drift, c.load[1]),
     col = lights[c.load[3]];
   let h = w * (drift ? 0.47 : 0.53),
     speed = c.v / 500;
@@ -666,7 +802,7 @@ function drawVehicle(c, x, y, w, player, track, shadowY, time) {
     let x = w * s * 0.392,
       y = -h * 0.058;
     if (c.load[2]) {
-      let rim = ['', col, '#ffe59b', '#f43c7d'][c.load[2]];
+      let rim = c.load[2] === 1 ? col : rims[c.load[2]];
       glow(ctx, x, y, w * 0.082, h * 0.058, rim, 0.98);
       if (drift && s > 0) {
         ctx.beginPath();
@@ -714,8 +850,18 @@ function drawVehicle(c, x, y, w, player, track, shadowY, time) {
   ctx.restore();
 }
 function scene(g, i) {
+  if (gl3d.on) {
+    try {
+      if (gl3d.draw(g, i)) nameTags(gl3d.labels(g, i));
+      return;
+    } catch (error) {
+      giveUp(error);
+    }
+  }
+  if (!art.grit) return;
   let me = g.cars[i],
-    t = g.t,
+    C = g.t,
+    t = courses[C].world,
     time = g.time,
     z = me.z;
   let { world, horizon, bank } = project(g, me);
@@ -723,7 +869,7 @@ function scene(g, i) {
   ctx.fillRect(0, 0, W, H);
   ctx.save();
   if (me.bump > 0.35) ctx.translate(Math.sin(time * 83) * 4, Math.cos(time * 91) * 3);
-  sky(t, z, bank, horizon + me.air * H * 0.122);
+  sky(C, z, bank, horizon + me.air * H * 0.122);
   roads(g, me, world, horizon);
   const drawOrder = g.cars.slice().sort((a, b) => b.z - a.z);
   for (let v of drawOrder) {
@@ -773,7 +919,7 @@ function scene(g, i) {
       x += Math.sign(v.x - me.x) * shift;
     }
     drawVehicle(v, x, y, w, own, t, sy, time);
-    if (!own && d > 5 && d < 85 && v.human) {
+    if (!own && d > 5 && d < 85 && (v.human || v.who != null)) {
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold ' + Math.max(FX * 0.018, 10 * D) + 'px Arial';

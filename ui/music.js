@@ -68,8 +68,10 @@ function motor(c, g) {
   engine.frequency.setTargetAtTime(56 + c.v * 0.41 + (c.v % 71) * 0.78 + c.boost * 58, t, 0.038);
   if (g.time >= 0 && opts.music && t >= beatAt) {
     let s = seq++ % 64,
-      b = [49, 55, 41.2, 36.71][Math.floor(s / 16)] * [1, 1.125, 1.498][g.t];
-    beatAt = t + 60 / [134, 130, 148][g.t] / 4;
+      w = courses[g.t].world,
+      // The four courses of a world share its tune in different keys
+      b = [49, 55, 41.2, 36.71][Math.floor(s / 16)] * [1, 1.125, 1.498][w] * [1, 1.122, 0.891, 1.189][Math.floor(g.t / 3)];
+    beatAt = t + 60 / ([134, 130, 148][w] + [0, 6, -5, 9][Math.floor(g.t / 3)]) / 4;
     if (s % 4 === 0) tone(128, 0.21, 0.28, 'sine', 34);
     if (s % 2 === 0) tone(b * (s % 8 === 6 ? 2 : 1), 0.185, 0.15, 'triangle');
     if (s % 4 === 2) tone(4740, 0.045, 0.023, 'square', 2240);

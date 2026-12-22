@@ -1,0 +1,201 @@
+{
+  "about": "Pictures of ui/art. Every picture below was made for VECTRAIL with ChatGPT image generation in December 2026, then resized and packed as WebP by tools/pack-art.cjs.",
+  "images": [
+    {
+      "file": "car6.webp",
+      "references": [
+        "ui/cars.png"
+      ],
+      "edits": "Transparent areas filled with neighbouring colour, alpha stored in the lower half.",
+      "prompt": "Create a clean sprite atlas PNG with a fully TRANSPARENT background, landscape 3:2, as a strict grid of 2 columns and 3 rows, one complete car per cell, nothing else. All six are the SAME white 07 hypercar from the reference: glossy white body, orange racing stripe over roof, carbon fibre wing with orange endplates, full width red light bar with downward tips, black diffuser, small vertical red centre light, number 07 at rear left, wide black tyres, dark forged wheels. Same camera height, same focal length, same scale and same soft neutral studio light in every cell, photoreal, razor sharp. The only difference is the yaw of the car, turning gradually so that more of its right flank is seen: row 1 left = exactly rear view, 0 degrees, symmetrical; row 1 right = 8 degrees; row 2 left = 16 degrees; row 2 right = 24 degrees; row 3 left = 32 degrees; row 3 right = 42 degrees. Tyres of each car touch the same baseline inside its cell, every car centred in its cell with generous transparent gaps, complete tyres and wing visible. No shadows, no ground, no glow, no text other than 07, no borders, no grid lines."
+    },
+    {
+      "file": "car6n.webp",
+      "references": [
+        "tools/art/car6.webp"
+      ],
+      "prompt": "Turn this sprite sheet into its matching NORMAL MAP texture for a game engine. Keep exactly the same six cars in exactly the same positions, sizes, angles and outlines, pixel aligned with the reference, 1536x1024, two columns and three rows. Encode only surface direction using the standard OpenGL normal map colours: surfaces facing the camera are periwinkle blue RGB(128,128,255), surfaces facing the right of the picture turn pink/red, surfaces facing left turn teal/cyan, surfaces facing up (roof, rear deck, top of the wing, top of the wheel arches) turn green, surfaces facing down turn purple/magenta. Smooth continuous gradients over the curved body panels, roof glass, fenders and tyres, crisp changes at panel edges, wing and diffuser fins. No paint colours, no stripe, no number, no lights, no reflections, no shadows. Background flat RGB(128,128,255)."
+    },
+    {
+      "file": "facades.webp",
+      "references": [],
+      "prompt": "Flat orthographic TEXTURE SHEET for a premium night city racing game: four different facade textures of modern Seoul high-rise buildings at night, side by side as four equal vertical columns that touch each other and fill the whole picture edge to edge. Perfectly straight-on elevation, no perspective at all, all floor lines horizontal, all mullions vertical, even floor heights, about 18 floors visible per column, no sky, no ground, no rooftops, no gaps. Column 1: blue-black glass curtain wall office tower, scattered lit offices in cool white and cyan with visible ceiling lamps and desks inside. Column 2: residential tower with balconies, scattered warm amber and soft white windows with curtains. Column 3: black steel and glass tower with slim magenta and violet LED lines running along the vertical mullions, few lit windows. Column 4: older concrete commercial block with ribbon windows, air conditioner units, pipes, some windows glowing teal, orange and pink. Unlit walls and glass are very dark, lit windows crisp and bright, realistic photographic detail. Each column can repeat vertically. No text, no signs, no people."
+    },
+    {
+      "file": "signs.webp",
+      "references": [],
+      "prompt": "SPRITE ATLAS of glowing Korean neon signs for a night racing game, flat straight-on orthographic view, on a pure solid black background, evenly spaced with clear black gaps. TOP TWO THIRDS of the picture: exactly 8 tall vertical blade signs in one row, equal size, each a dark panel with a glowing neon tube frame and big vertically stacked Hangul letters, each a different design and colour: 1 pink '서울', 2 cyan '노래방', 3 amber '치킨', 4 violet '호텔', 5 red '포차', 6 white and green '약국', 7 blue '커피', 8 orange '국밥'. BOTTOM THIRD: exactly 4 wide horizontal LED billboards in one row, equal size: 1 magenta and blue abstract wave with '네온', 2 cyan '한강대로' with a right arrow, 3 lime green 'VECTRAIL', 4 warm yellow '24시' with small icons. Correct clean Hangul spelling, crisp glowing tubes, rich detail, bright saturated light, realistic materials. No perspective, no walls, no background scene, nothing else."
+    },
+    {
+      "file": "shops.webp",
+      "references": [],
+      "edits": "Shop names that resembled existing brands were painted over with invented wording.",
+      "prompt": "Flat orthographic TEXTURE SHEET for a night city racing game: two long horizontal strips stacked, the top half and the bottom half of the picture, each strip a continuous row of Seoul street-level shopfronts at night, two storeys tall, seen perfectly straight on with no perspective. Each strip fills its half completely, edge to edge, with no sky and no road. Top strip from left to right: bright convenience store with white and green light, fried chicken pub with warm lamps, glass cafe, pharmacy with green cross, upstairs karaoke windows with pink and violet light. Bottom strip: neon game arcade, cosmetics store with pink light, noodle restaurant with red lanterns, phone shop with cool white interior, upstairs billiard hall windows. Glowing Korean Hangul signboards above the doors, bright detailed interiors behind glass, dark wet wall materials between them, awnings, cables, air conditioners. Rich saturated light, high contrast, photographic realism. Left and right edges match so each strip can repeat. No people, no cars, no perspective."
+    },
+    {
+      "file": "koi.webp",
+      "references": [
+        "ui/seoul.png"
+      ],
+      "edits": "Cropped to the fish.",
+      "prompt": "Isolated game asset on a pure solid black background: the giant holographic koi fish from the reference picture, alone. Strict side view, head pointing LEFT, body stretched out straight and horizontal, long flowing translucent veil fins and a very long flowing tail trailing to the right. The fish fills the whole width of the picture, about 92 percent of it. Made only of light: glowing coral pink and hot red hologram, fine luminous scale outlines, bright white-pink rim lines, delicate fin rays, sparkling particles close to the tail. Darker translucent areas fade to pure black. Extremely detailed and elegant. No buildings, no text, no sky, no other objects."
+    },
+    {
+      "file": "seoulfar.webp",
+      "references": [
+        "ui/seoul.png"
+      ],
+      "prompt": "Edit this ultrawide 2.5:1 panorama. Remove the giant pink fish hologram completely and paint the night sky and skyscrapers that were hidden behind it. Remove the big pink sign with letters too and replace it with an ordinary skyscraper. Keep everything else the same: the cyan cable-stayed bridge, the tower on the hill, the dense neon skyline across the full width, the same horizon height, the river reflections. Add a soft violet and blue city haze glow low in the sky behind the buildings and some low rain clouds lit from below by the city. The left and right edges should be dark sky with medium height buildings so the picture can be mirrored. Same ultrawide format, crisp detail, no text."
+    },
+    {
+      "file": "skyfar.webp",
+      "references": [
+        "ui/island.png"
+      ],
+      "prompt": "Ultrawide 2.5:1 SKY PANORAMA in exactly the same vivid hand-painted anime style as the reference. Only the sky and the far horizon. The upper 87 percent is luminous saturated cobalt sky with several separate gigantic billowing sunlit cumulus towers of different sizes spread over the whole width, clear blue gaps between them, thin wind-swept cirrus high up. The horizon line is perfectly level at 88 percent down. On the horizon only small, very distant, hazy blue-green islands and mountains, faint with sea haze. Below the horizon a thin band of calm bright blue sea. No foreground cliffs, no lighthouse, no buildings, no boats, no sun disc, no road, no text. Left and right edges are open sky with small clouds so the picture can be mirrored."
+    },
+    {
+      "file": "trees.webp",
+      "references": [
+        "ui/island.png"
+      ],
+      "edits": "Alpha stored in the lower half.",
+      "prompt": "Transparent PNG SPRITE SHEET of 8 separate plants in the same vivid hand-painted anime style as the greenery in the reference, sunlit from the upper right, seen straight from the side. Grid of 4 columns and 2 rows with clear transparent gaps, every plant complete, base of the trunk at the bottom of its cell. Top row: 1 wide round broadleaf tree clump, 2 tall coconut palm, 3 dense tall broadleaf tree with visible trunk, 4 coastal umbrella pine. Bottom row: 5 low wide bush mass with grass, 6 cherry blossom tree in full pink bloom, 7 low bush covered with pink and white flowers, 8 short thick fan palm. Rich leaf detail, bright highlights, deep blue-green shadows. No ground, no shadows on the ground, no background, no text."
+    },
+    {
+      "file": "cliff.webp",
+      "references": [
+        "ui/island.png"
+      ],
+      "prompt": "Flat TEXTURE SHEET with exactly two square-ish textures side by side filling the whole picture, in the same vivid hand-painted anime style as the reference. LEFT HALF: sunlit coastal rock cliff face seen straight on, warm beige and grey-pink stone with strong vertical cracks, ledges, blue-violet shadows and a few tufts of green, filling the half edge to edge. RIGHT HALF: dense lush green treetops and grass meadow seen from directly above, bright yellow-green highlights and blue-green shadows, filling the half edge to edge. Even lighting, no sky, no sea, no horizon, no perspective, no border, no text. Each half repeats well as a tile."
+    },
+    {
+      "file": "town.webp",
+      "references": [
+        "ui/island.png"
+      ],
+      "edits": "Alpha stored in the lower half.",
+      "prompt": "Transparent PNG SPRITE SHEET of 6 separate scenery objects in the same vivid hand-painted anime style as the reference, sunlit from the upper right, seen from the side at eye level. Grid of 3 columns and 2 rows with clear transparent gaps, every object complete. Top row: 1 futuristic white terraced seaside resort with curved balconies, glass, solar roofs and hanging gardens, 2 red-orange and white striped lighthouse with a small house and shrubs, 3 cluster of white Mediterranean houses with orange roofs and green trees stepping up a slope. Bottom row: 4 tall sea rock stack with trees on top, 5 natural rock arch with green top, 6 white sailing yacht with full sails. Crisp clean cut-out edges, flat bottoms. No water, no ground plane, no background, no text."
+    },
+    {
+      "file": "earth.webp",
+      "references": [
+        "ui/orbit.png"
+      ],
+      "prompt": "Photoreal satellite TEXTURE of the Earth seen from orbit looking straight down, filling the entire picture edge to edge like a flat map. Deep blue and teal ocean, brilliant white detailed cloud fields with small shadows, one large spiral cyclone right of the centre, streaks of broken cumulus, a dark green and brown coastline on the left with a web of tiny golden city lights at dusk. Very high detail, crisp clouds. No horizon, no curved limb, no atmosphere glow, no black space, no stars, no sun, no text."
+    },
+    {
+      "file": "hull.webp",
+      "references": [
+        "concept painting 03-orbit-shift.png"
+      ],
+      "prompt": "Flat orthographic TEXTURE SHEET for a space station racing game, exactly four rectangular textures in a 2 by 2 grid that touch each other and fill the whole picture, each seen perfectly straight on, no perspective, no borders. TOP LEFT: white and light grey space station hull panels with fine seams, rivets, hatches, small vents and a few orange stripes. TOP RIGHT: dark gunmetal machinery with pipes, conduits, brackets, ribs and tiny amber and cyan status lights. BOTTOM LEFT: golden photovoltaic solar array, regular cell grid with thin silver frames. BOTTOM RIGHT: worn dark titanium road plates with welded seams, fine brushed scratches, bolts and shallow grooves running vertically. Photorealistic, even neutral light, high detail. No cars, no text, no letters, no logos."
+    },
+    {
+      "file": "title1.webp",
+      "references": [
+        "ui/grid.png",
+        "concept painting 02-sky-jump.png"
+      ],
+      "prompt": "Create a breathtaking 16:9 title screen key visual for the second circuit of the same racing game. Use the exact white 07 hypercar with the orange stripe from the first reference, same three-quarter front view pointing left, same size and place in the picture (right two thirds, centre about 70% across and 60% down). The car is airborne, leaping off a white and orange ocean viaduct, wheels hanging, cyan boost light behind it, water spray and wind streaks. World as in the second reference: brilliant cobalt sky with gigantic sunlit cumulus clouds, turquoise sparkling sea far below, green cliff islands, a lighthouse, wind turbines, curving white bridges. Rich semi-realistic painted look, crisp sunlight and sky reflections on the glossy white body. The LEFT 37% stays calm deep blue sky and sea with low contrast for menu text. No words, no logos, no HUD, no borders, no other cars."
+    },
+    {
+      "file": "title2.webp",
+      "references": [
+        "ui/grid.png",
+        "concept painting 03-orbit-shift.png"
+      ],
+      "prompt": "Create a breathtaking 16:9 title screen key visual for the third circuit of the same racing game. Use the exact white 07 hypercar with the orange stripe from the first reference, same three-quarter front view pointing left, same size and place in the picture (right two thirds, centre about 70% across and 60% down). The car races on a steeply banked dark titanium magnetic track in Earth orbit with glowing cyan rails and orange lane lines, cyan light under the tyres, sparks. World as in the second reference: the huge blue Earth with clouds and atmosphere glow, a blazing golden sunrise at its rim, an enormous space station with golden solar arrays and rings, stars. Photoreal, hard warm sunlight and blue earthlight reflected on the glossy white body. The LEFT 37% stays very dark deep space with low contrast for menu text. No words, no logos, no HUD, no borders, no other cars."
+    },
+    {
+      "file": "bodyb.webp",
+      "references": [
+        "v_cars6.png"
+      ],
+      "prompt": "Create a clean sprite atlas PNG with a fully TRANSPARENT background, landscape 3:2, as a strict grid of 2 columns and 3 rows, one complete car per cell, nothing else. The reference sheet shows the exact grid, camera, scale, yaw steps and baselines to reuse: put a completely DIFFERENT car into the same six poses, at the same places and the same size. The new car is a brutal wide-body retro-futuristic muscle racer: tall upright boxy tail, square shoulders, hugely flared box fenders, flat short rear deck with a small integrated ducktail lip, chunky roof scoop, louvred rear window, very fat slick rear tyres, four round exhausts in a thick black bumper with a deep diffuser, two rows of three round ring-shaped RED tail lamps. NO rear wing at all. Glossy white body, one broad orange stripe over roof and deck, black lower parts, dark forged wheels. No number, no text, no logo. Photoreal, razor sharp, same soft neutral studio light in every cell. Yaw: row 1 left = exactly rear view, symmetrical, 0 degrees; row 1 right = 8 degrees; row 2 left = 16 degrees; row 2 right = 24 degrees; row 3 left = 32 degrees; row 3 right = 42 degrees, turning so that more of its right flank is seen, exactly as in the reference. Complete tyres, generous transparent gaps between the cars. No shadows, no ground, no glow, no borders, no grid lines."
+    },
+    {
+      "file": "bodyc.webp",
+      "references": [
+        "v_cars6.png"
+      ],
+      "prompt": "Create a clean sprite atlas PNG with a fully TRANSPARENT background, landscape 3:2, as a strict grid of 2 columns and 3 rows, one complete car per cell, nothing else. The reference sheet shows the exact grid, camera, scale, yaw steps and baselines to reuse: put a completely DIFFERENT car into the same six poses, at the same places and the same size. The new car is a slim futuristic endurance prototype, like a manta ray: narrow teardrop bubble cockpit in the middle, a tall thin vertical shark fin running down the centre of the tail, two separate pontoon bodies over the rear wheels with deep open air tunnels between pontoons and cockpit, rear wheels half covered by smooth white spats, very low flat nose, one big round jet nozzle in the centre of the tail with a red glowing ring, two thin vertical RED blade lamps at the outer edges. NO rear wing at all. Glossy white body, orange stripe on the fin and roof, black carbon tunnels and floor, dark wheels. No number, no text, no logo. Photoreal, razor sharp, same soft neutral studio light in every cell. Yaw: row 1 left = exactly rear view, symmetrical, 0 degrees; row 1 right = 8 degrees; row 2 left = 16 degrees; row 2 right = 24 degrees; row 3 left = 32 degrees; row 3 right = 42 degrees, turning so that more of its right flank is seen, exactly as in the reference. Complete tyres, generous transparent gaps between the cars. No shadows, no ground, no glow, no borders, no grid lines."
+    },
+    {
+      "file": "bodya.webp",
+      "references": [
+        "v_cars6.png"
+      ],
+      "prompt": "Edit this sprite sheet. Remove only the big rear wing from all six cars: the horizontal black carbon blade, its two struts and its orange end plates disappear completely. Paint the parts of the car that were hidden behind the wing: the rear window, the white rear deck and shoulders and the orange stripe continue naturally. Everything else stays pixel identical: the same six white 07 cars at exactly the same positions, sizes, angles and outlines, the same red light bars, tyres, wheels, diffusers and numbers. Fully TRANSPARENT background, 2 columns and 3 rows, no shadows, no ground, no new parts, no text other than 07."
+    },
+    {
+      "file": "skydusk.webp",
+      "references": [
+        "vectrail_skyfar.png"
+      ],
+      "prompt": "Repaint this ultrawide 2.5:1 sky panorama as a breathtaking tropical SUNSET, in exactly the same vivid hand-painted anime style, same layout and the same perfectly level horizon at 88 percent down. The sky runs from deep violet blue at the top through magenta and coral to glowing gold at the horizon. The gigantic cumulus towers keep their shapes but are lit from below and from the side in orange, pink and peach, with purple shadows; thin fiery streaks of cirrus high up; a few first stars at the very top. Far islands on the horizon are dark violet silhouettes with haze. The thin band of sea below the horizon is calm and mirrors gold and purple. No sun disc, no boats, no buildings, no road, no text. Left and right edges are open sky so the picture can be mirrored."
+    },
+    {
+      "file": "seouldawn.webp",
+      "references": [
+        "vectrail_seoulfar.png"
+      ],
+      "prompt": "Edit this ultrawide 2.5:1 panorama: change the time from rainy night to the last minutes before SUNRISE after the rain. Keep every building, the cyan cable-stayed bridge, the tower on the hill, the river and the horizon at exactly the same places. The sky is clear and glows: deep teal and indigo at the top, rose and apricot low behind the skyline, with a few long thin pink clouds. Buildings stand as crisp blue-violet silhouettes with warm rim light and thousands of still lit windows and neon signs, light morning mist between them and over the river. The river mirrors the rose and gold sky. The left and right edges stay dark enough so the picture can be mirrored. Same ultrawide format, crisp detail, no text."
+    },
+    {
+      "file": "giant.webp",
+      "references": [
+        "vectrail_earth.png"
+      ],
+      "prompt": "Photoreal satellite TEXTURE of a fictional gas giant seen from orbit looking straight down, filling the entire picture edge to edge like a flat map. Swirling horizontal bands of deep crimson, burnt orange, cream and dark violet, turbulent curls and eddies along the band borders, one enormous oval storm right of the centre in glowing amber with a dark red rim, several small white storms, fine filaments, faint blue lightning glow inside two dark bands. Very high detail. No horizon, no curved limb, no atmosphere glow, no black space, no stars, no rings, no text."
+    },
+    {
+      "file": "bodybn.webp",
+      "references": [
+        "vt2_bodyB.png"
+      ],
+      "prompt": "Convert this sprite sheet of six car views into a tangent space NORMAL MAP sheet. Same picture size, same six cars at exactly the same positions, sizes, angles and outlines, pixel aligned with the reference. Standard OpenGL normal map colours: flat surfaces facing the viewer are RGB 128,128,255; surfaces facing right are more red, facing left less red; surfaces facing up are more green, facing down less green. Smooth continuous body panels, clear round tyres, crisp edges at fenders, spoiler lip, roof scoop, louvres and diffuser fins. Ignore paint, stripe, lamps, reflections and shadows completely: only the shape counts. The whole background is flat RGB 128,128,255. No text, no lighting, no other colours."
+    },
+    {
+      "file": "bodycn.webp",
+      "references": [
+        "vt2_bodyC.png"
+      ],
+      "prompt": "Convert this sprite sheet of six car views into a tangent space NORMAL MAP sheet. Same picture size, same six cars at exactly the same positions, sizes, angles and outlines, pixel aligned with the reference. Standard OpenGL normal map colours: flat surfaces facing the viewer are RGB 128,128,255; surfaces facing right are more red, facing left less red; surfaces facing up are more green, facing down less green. Smooth continuous round pontoons, bubble cockpit, tall centre fin, round jet nozzle, clear tyres. Ignore paint, stripe, lamps, reflections and shadows completely: only the shape counts. The whole background is flat RGB 128,128,255. No text, no lighting, no other colours."
+    },
+    {
+      "file": "bodyan.webp",
+      "references": [
+        "vt2_bodyA.png"
+      ],
+      "prompt": "Convert this sprite sheet of six car views into a tangent space NORMAL MAP sheet. Same picture size, same six cars at exactly the same positions, sizes, angles and outlines, pixel aligned with the reference. Standard OpenGL normal map colours: flat surfaces facing the viewer are RGB 128,128,255; surfaces facing right are more red, facing left less red; surfaces facing up are more green, facing down less green. Smooth continuous body panels, round rear window, clear round tyres, crisp edges at the lamp recess and diffuser fins. Ignore paint, stripe, numbers, lamps, reflections and shadows completely: only the shape counts. The whole background is flat RGB 128,128,255. No text, no lighting, no other colours."
+    },
+    {
+      "file": "rivals.webp",
+      "references": [],
+      "prompt": "Character portrait sheet for a premium futuristic racing game, landscape 3:2, strict grid of 3 columns and 2 rows, six equal cells that touch each other without borders. Each cell shows one adult race driver from the chest up, looking at the viewer, helmet off, in a high-tech racing suit, painted in a sharp polished semi-realistic anime style with neon rim light, dark softly blurred background in the driver's own colour. Row 1 left: MIRA, cheerful Korean rookie, short bob hair, big confident grin, yellow and white suit, lime light. Row 1 centre: KAI, relaxed surfer type, tousled hair, sly half smile, blue suit, cyan light. Row 1 right: ZIA, daredevil stunt jumper, long braids, goggles on the forehead, laughing, pink suit, magenta light. Row 2 left: BRUNO, huge friendly bear of a person, thick beard, broken nose, orange armoured suit, amber light. Row 2 centre: ION, cold precise perfectionist, silver hair, visor over one eye, white and teal suit, icy light. Row 2 right: NOVA, undefeated champion, calm intense gaze, black and violet suit with golden details, violet light. Same head size and same eye height in every cell, faces centred. No text, no letters, no logos, no numbers, no frames."
+    },
+    {
+      "file": "parts.webp",
+      "references": [],
+      "prompt": "Icon sheet of futuristic race car parts for a premium racing game, landscape 3:2, strict regular grid of EXACTLY 8 columns and 5 rows, 40 equal cells, one single object centred in each cell with generous margin, plain uniform very dark navy background everywhere, no borders, no grid lines, no text, no numbers. Photoreal glossy product renders, seen from the front at a slight angle, each with coloured light. Colour by COLUMN: column 1 blue, column 2 pink, column 3 sky white, column 4 orange, column 5 green, column 6 teal, column 7 yellow, column 8 red. Row 1: eight different ENGINES (turbine, compact drift motor, jet engine, rocket motor, armoured block, silent electric motor, magnetic coil motor, big V8 with blowers). Row 2: eight different REAR WINGS (slim single blade, two split fins, wide glider wing, low ducktail, thick steel bar, curved ring wing, winglet with coils, tall double decker). Row 3: eight different racing TYRES with rims (low drag disc wheel, slick with pink rim, off-road air cushion tyre, tyre with flames in the rim, armoured run-flat tyre, smooth aero wheel, magnetic levitation wheel, spiked battle tyre). Row 4: eight different ENERGY CELLS (wind capsule, spiral capacitor, floating sphere, plasma bottle, shielded battery, calm water-like crystal, lightning coil, double red cartridge). Row 5: eight different CHASSIS frames (needle-shaped tub, short flexible frame, light lattice frame, heat-shielded frame, tank-like frame, one-piece carbon tub, conductive frame with coils, ram bumper frame)."
+    }
+  ],
+  "derived": [
+    {
+      "file": "title0.webp",
+      "from": "the first title picture (grid.png)",
+      "edits": "Converted to WebP."
+    },
+    {
+      "file": "flatseoul.webp, flatisland.webp, flatorbit.webp, flatcars.webp",
+      "from": "the PNG pictures of version 1.0.1",
+      "edits": "Converted to WebP; only the Canvas 2D view loads them."
+    },
+    {
+      "file": "c0.webp to c11.webp, g0.webp to g8.webp",
+      "from": "the running game",
+      "edits": "Small views of the courses and cars for the menus."
+    }
+  ]
+}
