@@ -1,5 +1,5 @@
-// Which car wins where? Searches a best build for every event with everything
-// unlocked, then drives all of those builds in all events. No single build
+// Which car wins where? Searches a best build for every event among all cars and
+// parts, then drives all of those builds in all events. No single build
 // should win more than a few of them.
 //   node tools/builds.cjs find 0/3 > a.txt   first third of the events
 //   node tools/builds.cjs table a.txt b.txt c.txt

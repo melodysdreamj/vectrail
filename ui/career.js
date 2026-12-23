@@ -1,7 +1,7 @@
 'use strict';
-// The career: leagues, events, stars, and what each of them unlocks.
-// Everything a player owns follows from the events, stars, effects and feats
-// in the save. Nothing is bought, sold or drawn by chance.
+// The career: leagues, events and stars. Every event, course, car, part and
+// look is open from the first start. Stars, best results and found effects are
+// marks of what was reached and open nothing.
 const LEAGUES = [
   { name: 'ROOKIE', rival: 0, hue: '#c1ff17' },
   { name: 'STREET', rival: 1, hue: '#38c8ff' },
@@ -12,7 +12,7 @@ const LEAGUES = [
   { name: 'LEGEND', rival: 5, hue: '#ffd257' },
 ];
 // kind: race, time, out (last one leaves every lap), drift, duel, check
-// goals: [what, number], the first one opens the next event
+// goals: [what, number], the first one wins the event
 //   place, gap (win by seconds), walls (at most), time, score, left (seconds
 //   on the clock), passes
 // pace: top speed the rivals were given on top of their car, in km/h, with
@@ -25,7 +25,7 @@ const EVENTS = [
   ev('race', 0, 2, [['place', 2], ['place', 1], ['walls', 2]], { crew: [6, 7, 11], pace: -11, tip: 'steer' }),
   ev('race', 3, 2, [['place', 2], ['place', 1], ['gap', 1.5]], { crew: [11, 7, 9], pace: -31, tip: 'boost' }),
   ev('drift', 4, 3, [['score', 4700], ['score', 13600], ['score', 17800]], { tip: 'drift' }),
-  ev('time', 1, 2, [['time', 67], ['time', 59.8], ['time', 57.5]], { tip: 'jump', best: 56.8 }),
+  ev('time', 1, 2, [['time', 71], ['time', 59.8], ['time', 57.5]], { tip: 'jump', best: 56.8 }),
   ev('race', 6, 2, [['place', 2], ['place', 1], ['walls', 1]], { crew: [10, 6, 11], pace: 20, gates: 3, tip: 'gate' }),
   ev('duel', 0, 2, [['place', 1], ['gap', 1.5], ['walls', 0]], { crew: [0], pace: 17 }),
   // STREET
@@ -74,112 +74,24 @@ const EVENTS = [
 const leagueOf = (n) => Math.floor(n / 6),
   MAXSTARS = EVENTS.length * 3;
 
-// Items: r rig, p part, n paint, w rim, l light, f finish, s trail
-const FREE = ['r0', 'n0', 'n1', 'n2', 'n3', 'w0', 'w1', 'l0', 'l1', 'f0', 's0'];
-// One for the first win of every event, in the order of EVENTS
-const EVENT_GIFTS = [
-  'p11', 'p17', 'p0', 'p26', 'p37', 'r1',
-  'p8', 'p19', 'p28', 'p1', 'p38', 'r2',
-  'p2', 'p34', 'p10', 'p20', 'p25', 'r4',
-  'p7', 'p31', 'p12', 'p3', 'p39', 'r3',
-  'p5', 'p29', 'p22', 'p13', 'p32', 'r7',
-  'p15', 'p23', 'p33', 'p27', 'p6', 'r8',
-  'n14', 'n15', 'l10', 'f5', 'n16', 'n17',
-];
-const STAR_GIFTS = [
-  [3, 'l2'], [7, 'p16'], [11, 'n4'], [15, 'p35'], [20, 'w2'], [25, 'p4'], [30, 'r5'], [35, 'p21'], [45, 'p30'], [55, 'p14'],
-  [65, 'p24'], [70, 'r6'], [75, 'p9'], [85, 'p18'], [90, 'n11'], [95, 'p36'], [99, 'l8'], [103, 's4'], [106, 'n13'], [110, 'l11'],
-];
-const FX_GIFTS = [[2, 's1'], [5, 'n5'], [14, 'f2'], [26, 'w4'], [44, 'w5'], [52, 's3'], [56, 'n12'], [61, 'f4']];
-// Feats count over the whole career: [what, how often, item]. They grow with
-// every race, won or lost, and carry on when stars and effects get rare. The
-// numbers keep the average driver of tools/bots.cjs within four races of the
-// next one.
-const FEATS = [
-  ['pad', 1050, 'l3'], ['score', 700000, 'n6'], ['pad', 1150, 'f1'], ['gate', 380, 'w3'], ['passes', 180, 'n18'], ['score', 800000, 'l4'],
-  ['jump', 400, 'n7'], ['clean', 50, 's2'], ['pad', 1500, 'l12'], ['gate', 500, 'w6'], ['passes', 230, 'n19'], ['score', 1100000, 'l5'],
-  ['jump', 560, 'n8'], ['clean', 65, 'f3'], ['pad', 1800, 'w8'], ['score', 1200000, 'l13'], ['pad', 1900, 'n20'], ['passes', 300, 'l6'],
-  ['score', 1300000, 'n9'], ['clean', 70, 'w7'], ['score', 1350000, 'l14'], ['jump', 700, 'n21'], ['passes', 340, 's5'],
-  ['score', 1450000, 'l7'], ['jump', 750, 'n10'], ['clean', 75, 'w9'], ['pad', 2300, 'l15'], ['gate', 850, 'n22'], ['passes', 380, 'l9'],
-  ['pad', 2400, 'w10'], ['gate', 900, 'l16'], ['score', 1650000, 'n23'],
-];
-
 const freshSave = () => ({
   v: 1,
   e: {},
   f: [],
-  n: {},
-  s: [],
   b: { rig: 0, parts: [null, null, null, null, null], look: [0, 0, 0, 0, 0] },
   u: 0,
 });
 const starsOf = (d, n) => d.e[n]?.[0] || 0,
-  allStars = (d) => EVENTS.reduce((s, _, n) => s + starsOf(d, n), 0),
-  wins = (d, l) => [0, 1, 2, 3, 4, 5].reduce((s, i) => s + (starsOf(d, l * 6 + i) > 0 ? 1 : 0), 0);
-// Inside a league two events are open at a time; the rival waits until four
-// of the five others are won. The next league follows the rival.
-function leagueOpen(d, l) {
-  return l === 0 || starsOf(d, l * 6 - 1) > 0;
-}
-function eventOpen(d, n) {
-  const l = leagueOf(n),
-    i = n % 6;
-  if (!leagueOpen(d, l)) return false;
-  if (l === 6 || starsOf(d, n)) return true;
-  const before = [0, 1, 2, 3, 4].filter((k) => starsOf(d, l * 6 + k) > 0).length;
-  return i === 5 ? before >= 4 : i <= before + (l ? 1 : 0);
-}
-// The event the big button starts: the first open one that is not won yet,
-// then the ones with stars left
-function nextEvent(d) {
-  for (let n = 0; n < EVENTS.length; n++) if (eventOpen(d, n) && !starsOf(d, n)) return n;
-  for (let n = 0; n < EVENTS.length; n++) if (eventOpen(d, n) && starsOf(d, n) < 3) return n;
-  return EVENTS.length - 1;
-}
-// Everything owned, in the order in which it can be explained
-function owned(d) {
-  const out = FREE.slice(),
-    stars = allStars(d);
-  EVENT_GIFTS.forEach((id, n) => starsOf(d, n) && out.push(id));
-  for (const [k, id] of STAR_GIFTS) if (stars >= k) out.push(id);
-  for (const [k, id] of FX_GIFTS) if (d.f.length >= k) out.push(id);
-  for (const [w, k, id] of FEATS) if ((d.n[w] || 0) >= k) out.push(id);
-  courses.forEach((_, t) => courseOpen(d, t) && t > 2 && out.push('t' + t));
-  return [...new Set(out)];
-}
-const courseOpen = (d, t) => t < 3 || EVENTS.some((e, n) => e.t === t && starsOf(d, n) > 0);
-// How an item is earned: [source, have, need, event number]
-function sourceOf(d, id) {
-  const n = EVENT_GIFTS.indexOf(id);
-  if (n >= 0) return ['event', starsOf(d, n) ? 1 : 0, 1, n];
-  let q = STAR_GIFTS.find((r) => r[1] === id);
-  if (q) return ['stars', allStars(d), q[0]];
-  q = FX_GIFTS.find((r) => r[1] === id);
-  if (q) return ['fx', d.f.length, q[0]];
-  q = FEATS.find((r) => r[2] === id);
-  if (q) return [q[0], Math.floor(d.n[q[0]] || 0), q[1]];
-  if (id[0] === 't') {
-    const e = EVENTS.findIndex((v) => v.t === +id.slice(1));
-    return ['event', 0, 1, e];
-  }
-  return ['free', 1, 1];
-}
-// The closest unlocks that are still missing, nearest first
-function nextGifts(d, count = 3) {
-  const have = owned(d),
-    out = [],
-    n = nextEvent(d),
-    stars = allStars(d);
-  if (EVENT_GIFTS[n] && !starsOf(d, n)) out.push({ id: EVENT_GIFTS[n], src: 'event', at: 0, of: 1, near: 0.6, n });
-  const s = STAR_GIFTS.find((r) => r[0] > stars);
-  if (s) out.push({ id: s[1], src: 'stars', at: stars, of: s[0], near: (s[0] - stars) / 3 });
-  const f = FX_GIFTS.find((r) => r[0] > d.f.length);
-  if (f) out.push({ id: f[1], src: 'fx', at: d.f.length, of: f[0], near: (f[0] - d.f.length) / 1.5 + 0.5 });
-  const feats = FEATS.filter((r) => !have.includes(r[2]))
-    .map(([w, k, id]) => ({ id, src: w, at: Math.floor(d.n[w] || 0), of: k, near: (1 - (d.n[w] || 0) / k) * 6 + 1 }))
-    .sort((a, b) => a.near - b.near);
-  if (feats[0]) out.push(feats[0]);
-  return out.sort((a, b) => a.near - b.near).slice(0, count);
+  allStars = (d) => EVENTS.reduce((s, _, n) => s + starsOf(d, n), 0);
+// Parts for somebody who starts with an empty car: after a race one is offered
+// for a slot that is still empty, in this order
+const STARTER = [11, 17, 0, 26, 37];
+// The event the big button starts: the first one that is not won yet, then the
+// ones with stars left. It goes on from the event that was driven last, because
+// everybody may begin anywhere, and comes back to what was left out.
+function nextEvent(d, from = 0) {
+  const row = EVENTS.map((_, i) => (from + i) % EVENTS.length);
+  return row.find((n) => !starsOf(d, n)) ?? row.find((n) => starsOf(d, n) < 3) ?? EVENTS.length - 1;
 }
 
 // ---- running an event ----------------------------------------------------
@@ -349,22 +261,11 @@ const higher = (n) => ['drift', 'check'].includes(EVENTS[n].kind);
 // Write a result into the save. Returns what is new.
 function settle(d, g, r) {
   const n = g.ev.n,
-    had = owned(d),
     was = d.e[n] || [0, 0, 0, 0, 0],
     me = g.cars[0],
     better = r.stars && r.best && (!was[1] || (higher(n) ? r.best > was[1] : r.best < was[1]));
   d.e[n] = [Math.max(was[0], r.stars), better ? r.best : was[1], was[2] || r.author, was[3] + 1, r.stars ? 0 : (was[4] || 0) + 1];
   const found = Object.keys(me.m.found).filter((id) => EFFECT[id] && !d.f.includes(id));
   d.f.push(...found);
-  tally(d, me, r);
-  return { fresh: owned(d).filter((id) => !had.includes(id)), found, better: !!better && was[1] > 0, first: !was[0] && r.stars > 0 };
-}
-function tally(d, me, r) {
-  const add = (k, v) => (d.n[k] = Math.min(9e6, Math.round((d.n[k] || 0) + (v || 0))));
-  add('passes', me.passes);
-  add('score', me.score);
-  add('jump', me.jumps);
-  add('pad', me.pads);
-  add('gate', me.taken);
-  if (r?.stars && !me.walls) add('clean', 1);
+  return { found, better: !!better && was[1] > 0 };
 }

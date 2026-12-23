@@ -212,19 +212,6 @@ function activeEffects(rig, parts, card) {
     }
   return out;
 }
-// Effects that one other owned part would add, for the hints in the garage
-function oneStep(rig, parts, owned) {
-  const now = activeEffects(rig, parts).map((e) => e.id),
-    out = new Map();
-  for (const p of owned) {
-    const s = slotOf(p);
-    if (parts[s] === p) continue;
-    const next = parts.slice();
-    next[s] = p;
-    for (const e of activeEffects(rig, next)) if (!now.includes(e.id) && !out.has(e.id)) out.set(e.id, p);
-  }
-  return out;
-}
 
 const FULL = 100,
   MAXSTACK = 60;
@@ -406,11 +393,6 @@ function react(g, c, dt, bend) {
     }
     m.place = at;
   }
-  // Feats of the whole career
-  for (const [name] of list)
-    if (name === 'jump') c.jumps = (c.jumps || 0) + 1;
-    else if (name === 'pad') c.pads = (c.pads || 0) + 1;
-    else if (name === 'gate') c.taken = (c.taken || 0) + 1;
   if (list.some((e) => e[0] === 'crash')) {
     c.walls = (c.walls || 0) + 1;
     for (const id in m.stk) m.stk[id] = 0;

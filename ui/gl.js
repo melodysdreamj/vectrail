@@ -2289,7 +2289,6 @@ const gl3d = (() => {
     fitPicture(out);
     const w = out.width,
       h = out.height,
-      big = !!out.closest('.reveal'),
       time = now / 1000;
     if (!targets) alloc();
     // Edges: several samples per pixel, small pictures at double size as well
@@ -2310,25 +2309,22 @@ const gl3d = (() => {
       eye = [0, 0, 0],
       dist = 5.4,
       asp = w / h,
-      // A whole screen leaves room for words on the left and below
-      full = big && asp > 1.2,
-      f = full ? 3.35 : asp < 1.3 ? 3.5 : 4.1,
-      low = full ? -0.6 : -0.86;
+      f = asp < 1.3 ? 3.5 : 4.1,
+      low = -0.86;
     const m = new Float32Array(16);
     matrix(m, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1], asp / f, 1 / f, 0.1, 50);
     const p = { c, base: [0, low, dist], rel, r: [1, 0, 0], u: [0, 1, 0], n: [0, 0, -1], yaw: 0 };
     p.mix = viewMix((meshes.show = meshes.show || { view: -1, from: -1, part: 1, at: now }), Math.min(5, Math.abs(rel) / VIEW), now);
     // Keep the turning car centred
-    p.base[0] = -rel * 0.42 + (full ? 0.5 : 0);
+    p.base[0] = -rel * 0.42;
     // A model turns all the way round, slower where it looks best, seen from
     // a little above; up moves the picture so that the car stays in the middle
     const spin = calm ? 0.6 : time * 0.36 + 0.42 * Math.sin(time * 0.72 - 1.1),
       away = 8.7,
       down = -1.75,
-      right = full ? 0.95 : 0,
-      q = GLCars.turntable(c, assets.bodyOf(load, wingOf(c) != null), spin, [right, down, away]),
-      zoom = Math.min(((f * away) / dist) * 0.72, q ? (0.9 * asp) / (q.wide + right / away) : 9),
-      up = (1.1 / away) * zoom + (full ? 0.06 : 0);
+      q = GLCars.turntable(c, assets.bodyOf(load, wingOf(c) != null), spin, [0, down, away]),
+      zoom = Math.min(((f * away) / dist) * 0.72, q ? (0.9 * asp) / q.wide : 9),
+      up = (1.1 / away) * zoom;
     if (q) {
       Object.assign(p, { car: q, eye: [0, 0, 0], base: q.base, dist: away });
       matrix(m, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1], asp / zoom, 1 / zoom, 0.1, 50);

@@ -1071,6 +1071,7 @@ button .gly {
 }
 .dot.wheel {
   background: #141c2b;
+  box-shadow: inset 0 0 0 1px #ffffff38;
   color: var(--col);
   display: grid;
   place-items: center;
@@ -1115,32 +1116,6 @@ button .gly {
 }
 .dot.t5 {
   background: linear-gradient(115deg, transparent 44%, #d8c4ff 46% 54%, transparent 56%) center / 11px 100%, #1b1440;
-}
-/* Something new is inside */
-button u,
-strong u {
-  display: inline-grid;
-  place-items: center;
-  min-width: 9px;
-  height: 9px;
-  margin-inline-start: 5px;
-  border-radius: 9px;
-  background: #ff4d70;
-  color: #fff;
-  font: 800 11px/1 var(--font);
-  text-decoration: none;
-  vertical-align: middle;
-}
-.menu button {
-  position: relative;
-}
-.menu u {
-  position: absolute;
-  top: -7px;
-  inset-inline-end: -4px;
-  height: 20px;
-  min-width: 20px;
-  padding: 0 5px;
 }
 /* ---- home -------------------------------------------------------------- */
 .next {
@@ -1215,58 +1190,12 @@ strong u {
   filter: drop-shadow(0 1px 3px #000);
 }
 .next:hover,
-.gift:hover,
 .event:hover,
 .rig:hover,
 .hint:hover,
 .leagues button:hover {
   background-color: #1c2c49 !important;
   color: #fff !important;
-}
-.gift {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
-  width: 100%;
-  padding: 7px 12px;
-  text-align: start;
-  background: #0b1529d9;
-  border-color: #ffffff24;
-}
-.gift > span {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 1px;
-}
-.gift small {
-  font-size: 12px;
-  color: var(--accent);
-}
-.gift strong {
-  font-size: 15px;
-}
-.gift em {
-  font: 600 12px var(--font);
-  color: var(--dim);
-}
-.gift > b {
-  font: italic 800 15px Arial;
-  color: #dbe6f7;
-}
-.gift .part,
-.gift .dot,
-.gift .rigpic {
-  width: 44px;
-  height: 44px;
-}
-.gift .meter {
-  margin-top: 3px;
-}
-.gift.flat {
-  border: 1px solid #ffffff1f;
-  border-radius: 6px;
 }
 .main .menu {
   margin-top: 0;
@@ -1355,12 +1284,6 @@ strong u {
 .leagues .sel {
   background: color-mix(in srgb, var(--hue) 28%, #0c1629);
 }
-.shut {
-  color: #a9b8ce;
-}
-.leagues .shut {
-  opacity: 0.55;
-}
 .events {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1402,10 +1325,6 @@ strong u {
   z-index: -1;
   background: linear-gradient(transparent 14%, #040b1bea 84%);
 }
-.event.shut > img,
-.event.shut > .face {
-  filter: grayscale(0.85) brightness(0.5);
-}
 .event.here {
   border-color: var(--hue);
   box-shadow: 0 0 22px color-mix(in srgb, var(--hue) 33%, transparent);
@@ -1420,31 +1339,20 @@ strong u {
 .event .what strong {
   font-size: clamp(14px, 1.35vw, 18px);
 }
-.event .big {
-  font-size: 25px;
-  position: absolute;
-  top: 11px;
-  inset-inline-end: 12px;
-}
 .event .stars {
   font-size: 19px;
   margin-bottom: 2px;
 }
-.event .prize {
+/* The best result stands across from the number */
+.event .done {
   position: absolute;
-  top: 8px;
-  inset-inline-end: 8px;
-}
-.event.shut .prize {
-  top: auto;
-  bottom: 8px;
-}
-.event .prize > * {
-  width: 40px;
-  height: 40px;
-}
-.event .prize .rigpic {
-  width: 58px;
+  top: 9px;
+  inset-inline-end: 9px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font: italic 800 13px Arial;
+  color: #fff;
+  background: #040b1bb8;
 }
 /* ---- event page -------------------------------------------------------- */
 .brief {
@@ -1583,7 +1491,9 @@ button.card:hover {
   opacity: 0.85;
 }
 /* ---- garage ------------------------------------------------------------ */
+/* The ring and the list of parts share the height of the window */
 .garage {
+  --ring: clamp(216px, calc(100vh - 570px), 268px);
   display: grid;
   grid-template-columns: minmax(0, 0.86fr) minmax(0, 1fr);
   gap: 22px;
@@ -1626,7 +1536,7 @@ button.card:hover {
 /* The slots and the links between them */
 .ring {
   position: relative;
-  height: 268px;
+  height: var(--ring);
 }
 .ring > svg {
   position: absolute;
@@ -1730,6 +1640,48 @@ button.link:active {
   color: #fff;
   margin-inline-end: 6px;
 }
+/* The own car on the page of an event: what it is and what is fitted */
+.ride {
+  gap: 10px;
+  padding: 6px 12px 6px 6px;
+  justify-content: flex-start;
+  text-align: start;
+}
+.ride .rigpic {
+  flex: 0 1 68px;
+  min-width: 0;
+}
+.ride strong {
+  flex: 1;
+  font: italic 900 15px Arial;
+  white-space: nowrap;
+}
+.ride span {
+  display: flex;
+  gap: 5px;
+}
+.ride span i {
+  width: 32px;
+  height: 32px;
+}
+@media (max-width: 490px) {
+  .ride,
+  .ride span {
+    gap: 4px;
+  }
+  .ride span i {
+    width: 29px;
+    height: 29px;
+  }
+}
+.ride .none {
+  display: grid;
+  place-items: center;
+  border: 1px dashed #7d90ad88;
+  border-radius: 7px;
+  color: #8ba1c1;
+  font-size: 14px;
+}
 .bonus {
   display: flex;
   align-items: center;
@@ -1780,7 +1732,7 @@ button.link:active {
 .picks {
   display: grid;
   gap: 7px;
-  max-height: max(190px, calc(100vh - 600px));
+  max-height: max(190px, calc(100vh - 360px - var(--ring)));
   overflow: auto;
   scrollbar-width: thin;
   padding: 2px;
@@ -1874,9 +1826,6 @@ button.link:active {
   font-weight: 600;
   padding: 0 12px 9px 74px;
 }
-.item .diff {
-  padding: 0;
-}
 .good {
   color: #a5f25a;
 }
@@ -1886,34 +1835,11 @@ button.link:active {
 .even {
   color: #b7c7dd;
 }
-.later {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 9px;
-  color: #7d90ad;
-  font-size: 14px;
-}
-.later button {
-  padding: 0;
-  min-height: 0;
-  border: 0;
-  background: none;
-}
-.later .part {
-  width: 36px;
-  height: 36px;
-  filter: grayscale(1) brightness(0.55);
-}
-.later span {
-  color: #dbe7f6;
-}
 .rigs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  max-height: 62vh;
+  max-height: max(62vh, calc(100vh - 225px));
   overflow: auto;
   scrollbar-width: thin;
   padding: 2px;
@@ -1949,12 +1875,6 @@ button.link:active {
   border-color: var(--lime);
   color: #fff;
 }
-.rig.shut {
-  opacity: 0.75;
-}
-.rig.shut .rigpic {
-  filter: grayscale(1) brightness(0.4) contrast(1.25);
-}
 .swatch button {
   width: 40px;
   min-height: 40px;
@@ -1962,13 +1882,18 @@ button.link:active {
   background: none !important;
   border: 0;
 }
-.swatch button.shut {
-  opacity: 0.23;
-}
-.looks p {
-  min-height: 1.6em;
-}
 /* ---- tuning book ------------------------------------------------------- */
+.count {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.count .meter {
+  flex: 1;
+}
+.count b {
+  font: italic 800 15px Arial;
+}
 .album {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
@@ -2022,42 +1947,6 @@ button.link:active {
 .album .known small {
   color: #d3dfef;
 }
-.items {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
-  gap: 6px;
-}
-.items > div {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  border-radius: 6px;
-  background: #0d1729;
-  font-size: 14px;
-}
-.items .part,
-.items .dot,
-.items .rigpic {
-  width: 38px;
-  height: 38px;
-}
-.items span {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-}
-.items small {
-  color: var(--dim);
-  font-size: 12px;
-}
-.items > div:not(.mine) > i,
-.items > div:not(.mine) > img {
-  filter: grayscale(0.9) brightness(0.6);
-}
-.items > div > b {
-  font: italic 800 13px Arial;
-}
 /* ---- results ----------------------------------------------------------- */
 .outcome {
   display: grid;
@@ -2068,6 +1957,15 @@ button.link:active {
   position: sticky;
   bottom: -6px;
   z-index: 2;
+}
+/* Which event the big button goes on to */
+.outcome .launch small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: end;
+  font: italic 700 13px Arial;
 }
 .outcome > .row,
 .outcome > .wide {
@@ -2144,6 +2042,7 @@ button.link:active {
 }
 .item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 13px;
   padding: 9px 12px;
@@ -2152,7 +2051,7 @@ button.link:active {
   background: linear-gradient(100deg, color-mix(in srgb, var(--hue, var(--a)) 24%, #0c1628), #0c1628);
 }
 .item > span {
-  flex: 1;
+  flex: 1 1 110px;
   min-width: 0;
   display: grid;
   gap: 1px;
@@ -2170,6 +2069,7 @@ button.link:active {
   font-size: 13px;
 }
 .item > button {
+  margin-inline-start: auto;
   min-height: 40px;
   padding: 6px 15px;
 }
@@ -2183,78 +2083,6 @@ button.link:active {
 }
 .pop .item {
   animation: arrive 0.35s backwards 0.8s;
-}
-/* A new car: the whole screen is its garage */
-.panel.full {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  overflow: hidden;
-  animation: none;
-  background: #050a14;
-}
-.panel.full > h2 {
-  display: none;
-}
-.reveal {
-  height: 100%;
-  position: relative;
-}
-.reveal canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.reveal .flash {
-  position: absolute;
-  inset: 0;
-  background: #fff;
-  animation: flash 0.7s ease-out both;
-  pointer-events: none;
-}
-@keyframes flash {
-  to {
-    opacity: 0;
-  }
-}
-.reveal .words {
-  position: absolute;
-  inset: auto auto 7vh var(--edge);
-  width: min(46vw, 560px);
-  animation: arrive 0.5s 0.35s both;
-}
-.panel .reveal .tag {
-  color: var(--lime);
-  font: 800 18px var(--font);
-  letter-spacing: 0;
-}
-.model {
-  display: block;
-  font: italic 900 clamp(44px, 7.6vw, 104px) / 1 Arial;
-  text-shadow: 0 4px 24px #000a;
-}
-.panel .reveal p {
-  font-size: clamp(16px, 1.7vw, 22px);
-  color: #fff;
-  margin: 10px 0 0;
-}
-.reveal .row > * {
-  min-height: 54px;
-  font-size: 17px;
-}
-.reveal .quote {
-  position: absolute;
-  inset: auto var(--edge) 7vh auto;
-  width: min(34vw, 380px);
-  animation: arrive 0.5s 0.8s both;
 }
 .wait {
   display: grid;
@@ -2281,15 +2109,6 @@ button.link:active {
 }
 .panel .tracks {
   grid-template-columns: repeat(4, 1fr);
-}
-.track.shut img {
-  filter: grayscale(0.9) brightness(0.55);
-}
-.track .big {
-  position: absolute;
-  font-size: 20px;
-  top: 8px;
-  right: 9px;
 }
 /* ---- race display ------------------------------------------------------ */
 #task {
@@ -2442,18 +2261,6 @@ button.link:active {
     font-size: 13px;
     min-height: 5.6vh;
   }
-  .reveal canvas {
-    height: 58%;
-    object-fit: contain;
-  }
-  .reveal .words {
-    inset: auto 22px max(20px, var(--bt)) 22px;
-    width: auto;
-  }
-  .reveal .quote {
-    inset: 53% 22px auto 22px;
-    width: auto;
-  }
   .picks {
     max-height: none;
   }
@@ -2491,6 +2298,10 @@ button.link:active {
     align-items: stretch;
     gap: 5px;
   }
+  .event > .face {
+    inset: -8% 0 auto auto;
+    width: 82%;
+  }
   .event .what {
     flex: none;
   }
@@ -2499,21 +2310,12 @@ button.link:active {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .event.shut .prize {
-    top: 8px;
-    bottom: auto;
-  }
-  .event.shut .big {
-    top: auto;
-    bottom: 9px;
-    font-size: 17px;
-  }
   .leagues {
     overflow-x: auto;
     scrollbar-width: none;
   }
   .leagues button {
-    flex: 0 0 86px;
+    flex: 1 0 86px;
   }
   .brief,
   .garage {
@@ -2609,21 +2411,21 @@ button.link:active {
     padding: 7px 4px;
   }
 }
+@media (max-width: 340px) {
+  .ride .rigpic {
+    display: none;
+  }
+  .event .done {
+    top: 7px;
+    inset-inline-end: 6px;
+    padding: 2px 5px;
+    font-size: 11px;
+  }
+}
 @media (max-height: 580px) and (orientation: landscape) {
   .next {
     height: 23vh;
   }
-  .main .gift {
-    padding: 3px 9px;
-  }
-  .main .gift .part,
-  .main .gift .dot,
-  .main .gift .rigpic {
-    width: 32px;
-    height: 32px;
-  }
-  .main .gift em,
-  .main .gift .meter,
   .next .what em {
     display: none;
   }

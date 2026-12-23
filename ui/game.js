@@ -45,7 +45,8 @@ let locale = 'ko',
   touchKeys = {};
 // mode: career event, test drive, record run against the clock and robots, room
 let mode = 'career',
-  view = { league: 0, event: 0, cards: [], card: null, slot: 0, tab: 'parts', help: false },
+  // from: the event driven last. aim: the event whose page led to the garage.
+  view = { league: 0, event: 0, from: 0, aim: null, cards: [], card: null, slot: 0, tab: 'parts', help: false },
   last = null,
   trial = 0;
 // Screens of another build must not mix in one room
@@ -138,10 +139,7 @@ function small(k, s = k) {
 }
 function tracks(sel = track, prefix = 'track') {
   return `<div class="tracks">${courses
-    .map((t, i) => {
-      const open = courseOpen(own(), i);
-      return `<button class="track ${i === sel ? 'sel' : ''} ${open ? '' : 'shut'}" data-act="${prefix}${i}" aria-pressed="${i === sel}">${picture('c' + i)}<span class="num">${String(i + 1).padStart(2, '0')}</span><strong>${t.name}</strong>${open ? '' : glyph('lock', 'big')}</button>`;
-    })
+    .map((t, i) => `<button class="track ${i === sel ? 'sel' : ''}" data-act="${prefix}${i}" aria-pressed="${i === sel}">${picture('c' + i)}<span class="num">${String(i + 1).padStart(2, '0')}</span><strong>${t.name}</strong></button>`)
     .join('')}</div>`;
 }
 // Best times that the server keeps for this member. A Leafen window forgets
@@ -197,8 +195,7 @@ function home() {
   motor(null);
   leaveRoad();
   $('bg').hidden = $('menu').hidden = false;
-  const next = EVENTS[nextEvent(own())].t;
-  if (mode !== 'records') track = next;
+  if (mode !== 'records') track = EVENTS[upNext()].t;
   // Without WebGL the title picture is a plain background
   const back = readyArt && !gl3d.on ? assets.url('title' + courses[track].world) : '';
   if (back)
@@ -213,7 +210,7 @@ function home() {
 // Pictures of the next event come in while the title is on the screen
 function loadAhead() {
   if (!readyArt || !gl3d.on) return;
-  const e = EVENTS[nextEvent(own())];
+  const e = EVENTS[upNext()];
   setTimeout(() => stage === 'home' && assets.all(assets.forCourse(e.t, (e.crew || []).map((who) => ({ load: CAST[who].load, m: { parts: CAST[who].parts } })))), 900);
 }
 
@@ -236,10 +233,6 @@ function deal(n) {
   return [take(pool), take(pool), 10 + (kinds.length ? take(kinds)[1] : Math.floor(Math.random() * 8))];
 }
 function eventPage(n, keep = false) {
-  if (!eventOpen(own(), n)) {
-    toast('', words(n % 6 === 5 && leagueOpen(own(), leagueOf(n)) ? 'four' : 'first'));
-    return;
-  }
   if (!keep) view.cards = deal(n);
   if (!keep) view.card = null;
   view.event = n;
@@ -249,7 +242,7 @@ function eventPage(n, keep = false) {
 // The big button: straight into the next event, or its page if there is
 // something to choose or somebody to meet
 function go() {
-  const n = nextEvent(own());
+  const n = upNext();
   if (leagueOf(n) > 0 || EVENTS[n].kind === 'duel') eventPage(n);
   else {
     view.card = null;
@@ -301,75 +294,43 @@ function finishEvent() {
   const g = active,
     d = own(),
     r = judge(g),
-    s = settle(d, g, r),
-    fitted = [];
+    s = settle(d, g, r);
   d.u++;
-  // A part for an empty place is put on at once
-  for (const id of s.fresh)
-    if (id[0] === 'p' && d.b.parts[slotOf(+id.slice(1))] == null) {
-      d.b.parts[slotOf(+id.slice(1))] = +id.slice(1);
-      fitted.push(id);
-    }
   keeper.save(true);
-  last = { g, r, s, fitted };
+  view.from = g.ev.n;
+  last = { g, r, s, offer: STARTER.find((p) => d.b.parts[slotOf(p)] == null) };
   stage = 'result';
   paused = false;
   motor(null);
   leaveRoad();
-  const rig = s.fresh.find((id) => id[0] === 'r');
-  if (rig) {
-    const e = EVENTS[g.ev.n];
-    reveal(rig, e.kind === 'duel' && r.stars ? e.crew[0] : null);
-  } else result(true);
+  result(true);
 }
 function result(first = false) {
-  const { g, r, s, fitted } = last;
-  sheet('result', resultView(g, r, s, fitted), '', (s.fresh.length + s.found.length > 2 ? 'wide2 ' : '') + (first ? 'pop' : 'still'), r.stars ? words('won') : g.cars[0].out ? words('out') : words('lost'));
+  const { g, r, s, offer } = last;
+  sheet('result', resultView(last), '', (s.found.length + (offer == null ? 0 : 1) > 2 ? 'wide2 ' : '') + (first ? 'pop' : 'still'), r.stars ? words('won') : g.cars[0].out ? words('out') : words('lost'));
   if (!first) return;
   for (let i = 0; i < r.stars; i++) tone([620, 780, 1040][i], 0.3, 0.1, 'triangle', [640, 800, 1080][i], 0.18 + i * 0.22);
   if (!r.stars) tone(330, 0.4, 0.07, 'triangle', 220);
-  if (s.fresh.length + s.found.length) [520, 660, 880, 1320].forEach((f, i) => tone(f, 0.22, 0.06, 'sine', f, 0.95 + i * 0.09));
-}
-function reveal(id, who) {
-  view.reveal = id;
-  // The turntable shares its canvas with the race, so the title stands behind
-  track = active.t;
-  $('bg').hidden = false;
-  sheet('reveal', revealView(id, who), '', 'full', '');
-  [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, 0.4, 0.08, 'triangle', f, i * 0.12));
+  if (s.found.length) [520, 660, 880, 1320].forEach((f, i) => tone(f, 0.22, 0.06, 'sine', f, 0.95 + i * 0.09));
 }
 // Leaving a test drive keeps the effects that were found on it
-function endFree() {
+function leaveFree(to) {
   const d = own(),
-    had = owned(d),
     found = Object.keys(active.cars[0].m.found).filter((id) => EFFECT[id] && !d.f.includes(id));
   d.f.push(...found);
   if (found.length) keeper.save(true);
-  return { found, fresh: owned(d).filter((id) => !had.includes(id)) };
-}
-function leaveFree(to) {
-  const s = endFree();
   home();
   if (to === 'garage') garage();
-  if (s.found.length || s.fresh.length) {
-    sheet('found', newsView(s.fresh, s.found, []) + button('resume', to === 'garage' ? 'garage' : 'home', 'wide primary'), '', 'pop');
-  }
+  if (found.length) sheet('found', `<div class="news">${foundView(found)}</div>` + button('resume', to === 'garage' ? 'backgarage' : 'home', 'wide primary'), '', 'pop');
 }
 // Car in the turntable of the open panel: [look, parts]
 function shown() {
   const { rig, parts, look } = own().b;
   if (panel === 'stock') return [opts.load, null];
-  if (panel === 'reveal') return [[+view.reveal.slice(1), ...look], parts];
   return [[rig, ...look], parts];
 }
-function markSeen(kinds, slot = null) {
-  const d = own(),
-    list = freshItems().filter((id) => kinds.includes(id[0]) && (slot == null || slotOf(+id.slice(1)) === slot));
-  if (!list.length) return;
-  d.s.push(...list);
-  keeper.save();
-}
-const TABKINDS = { parts: 'p', rig: 'r', look: 'nwlfs' };
+// The event a car is tuned for: the one whose page led here, or the next one
+const aim = () => view.aim ?? upNext();
 function garage(tab = view.tab, slot = view.slot) {
   view.tab = tab;
   view.slot = slot;
@@ -383,12 +344,8 @@ function garage(tab = view.tab, slot = view.slot) {
   requestAnimationFrame(() => document.querySelectorAll('.bars [data-w]').forEach((b) => (b.style.width = b.dataset.w + '%')));
   flatPreview();
 }
-function book(tab = 'fx') {
-  sheet('book', bookView(tab), 'close', 'huge');
-}
 function recordsMenu() {
   mode = 'records';
-  if (!courseOpen(own(), track)) track = 0;
   const rig = opts.load[0];
   sheet(
     'records',
@@ -405,12 +362,10 @@ function recordsMenu() {
 // What each of the three does best
 const stockTrait = (rig) => say(['u_wind', 'u_charge', 'u_drain'][rig]);
 function stockGarage() {
-  const have = owned(own());
   let rig = opts.load[0],
     r = rigs[rig];
-  // Looks of the first release are free here, the others once they are earned
-  let sw = (k, n, a, sort, free) =>
-    `<div class="swatch"><span>${say(k)}</span>${a.map((_, i) => (i < free || have.includes(sort + i) ? `<button aria-label="${say(k)} ${i + 1}" data-act="set${n}_${i}" class="${opts.load[n] === i ? 'pick' : ''}">${itemPic(sort + i)}</button>` : '')).join('')}</div>`;
+  let sw = (k, n, a, kind) =>
+    `<div class="swatch"><span>${say(k)}</span>${a.map((_, i) => `<button aria-label="${say(k)} ${i + 1}" data-act="set${n}_${i}" class="${opts.load[n] === i ? 'pick' : ''}">${lookPic(kind, i)}</button>`).join('')}</div>`;
   sheet(
     'stock',
     `<canvas width="780" height="350" class="carview" id="preview"></canvas>
@@ -425,7 +380,7 @@ function stockGarage() {
        `<div style="font-size:12px">${L(k)}<div class="meter"><b style="width:${v * 100}%"></b></div></div>`,
    )
    .join('')}</div>
- ${sw('paint', 1, paints, 'n', 7)}${sw('i_coat', 4, COATS, 'f', 1)}${sw('wheels', 2, rims, 'w', 4)}${sw('i_light', 3, lights, 'l', 5)}${sw('trail', 5, COATS, 's', 1)}
+ ${sw('paint', 1, paints, 'n')}${sw('i_coat', 4, COATS, 'f')}${sw('wheels', 2, rims, 'w')}${sw('i_light', 3, lights, 'l')}${sw('trail', 5, COATS, 's')}
  ${button('back', 'closestock', 'wide primary')}`,
     'closestock',
     false,
@@ -1109,8 +1064,7 @@ function tick(now) {
 }
 function dismiss() {
   if (stage === 'result') {
-    if (panel === 'reveal') result(true);
-    else if (last && mode === 'career') result();
+    if (last && mode === 'career') result();
     else finish();
     return;
   }
@@ -1128,29 +1082,23 @@ function dismiss() {
     pause();
     return;
   }
+  // Back to the event the car was tuned for
+  if (panel === 'garage' && view.aim != null) {
+    eventPage(view.aim, true);
+    return;
+  }
   hidePanel();
   home();
-}
-function wear(id) {
-  const b = own().b,
-    n = +id.slice(1),
-    look = 'nwlfs'.indexOf(id[0]);
-  if (id[0] === 'p') b.parts[slotOf(n)] = n;
-  else if (id[0] === 'r') b.rig = n;
-  else if (look >= 0) b.look[look] = n;
-  keeper.save();
 }
 // Buttons whose names end in a number
 const NUMBERED = {
   event: (n) => eventPage(n),
-  league: (n) => (leagueOpen(own(), n) ? leagues(n) : toast('first')),
+  league: (n) => leagues(n),
   card: (n) => {
     view.card = view.card === n ? null : n;
     eventPage(view.event, true);
   },
   slot: (n) => {
-    // What was just looked at is no longer new
-    markSeen('p', view.slot);
     view.info = null;
     garage('parts', n);
   },
@@ -1170,12 +1118,15 @@ const NUMBERED = {
     keeper.save();
     garage('rig');
   },
-  board: (n) => board(n),
-  drivenew: (n) => {
-    own().b.rig = n;
+  // The part that a result offers for an empty slot
+  fit: (n) => {
+    own().b.parts[slotOf(n)] = n;
     keeper.save();
-    testDrive(EVENTS[view.event].t);
+    const top = $('overlay').firstChild.scrollTop;
+    result();
+    $('overlay').firstChild.scrollTop = top;
   },
+  board: (n) => board(n),
 };
 async function action(a) {
   unlock();
@@ -1195,10 +1146,6 @@ async function action(a) {
     return;
   }
   if (verb === 'track') {
-    if (!courseOpen(own(), +num)) {
-      toast('', sourceText('t' + num));
-      return;
-    }
     opts.track = track = +num;
     save();
     if (panel === 'online') online();
@@ -1233,24 +1180,7 @@ async function action(a) {
     garage('parts');
     return;
   }
-  if (a.startsWith('why')) {
-    $('why').textContent = itemName(a.slice(3)) + ' — ' + sourceText(a.slice(3));
-    return;
-  }
-  if (a.startsWith('wear')) {
-    wear(a.slice(4));
-    const s = last && stage === 'result' ? last : null;
-    if (!s) return garage();
-    // Only the newest piece of a kind stays marked as fitted
-    const now = [...new Set([...s.fitted, a.slice(4)])];
-    s.fitted = now.filter((id) => (id[0] === 'p' ? own().b.parts[slotOf(+id.slice(1))] === +id.slice(1) : id[0] === 'r' ? own().b.rig === +id.slice(1) : own().b.look['nwlfs'.indexOf(id[0])] === +id.slice(1)));
-    const top = $('overlay').firstChild.scrollTop;
-    result();
-    $('overlay').firstChild.scrollTop = top;
-    return;
-  }
   if (a.startsWith('tab')) {
-    if (panel === 'garage') markSeen(TABKINDS[view.tab]);
     garage(a.slice(3));
     return;
   }
@@ -1289,8 +1219,7 @@ async function action(a) {
       again();
       break;
     case 'try':
-      markSeen(TABKINDS[view.tab]);
-      testDrive(EVENTS[nextEvent(own())].t);
+      testDrive(EVENTS[aim()].t);
       break;
     case 'freegarage':
       leaveFree('garage');
@@ -1298,22 +1227,15 @@ async function action(a) {
     case 'freehome':
       leaveFree('home');
       break;
-    case 'seen':
-      result(true);
-      break;
     case 'backresult':
       result();
       break;
     case 'career':
       if (stage === 'result') home();
-      leagues(stage === 'home' && panel !== 'event' ? leagueOf(nextEvent(own())) : view.league);
+      leagues(stage === 'home' && panel !== 'event' ? leagueOf(upNext()) : view.league);
       break;
     case 'book':
-      book('fx');
-      break;
-    case 'unlocks':
-      if (stage === 'result') home();
-      book('items');
+      sheet('book', bookView(), 'close', 'huge');
       break;
     case 'records':
       if (stage === 'result') home();
@@ -1329,15 +1251,18 @@ async function action(a) {
       } else recordsMenu();
       break;
     case 'closegarage':
-      markSeen(TABKINDS[view.tab]);
-      home();
+      dismiss();
       break;
     case 'pause':
       pause();
       break;
     case 'garage':
+      view.aim = panel === 'event' ? view.event : null;
       if (stage === 'result') home();
-      garage(freshItems().some((id) => id[0] === 'p') || !freshItems().length ? 'parts' : view.tab);
+      garage('parts');
+      break;
+    case 'backgarage':
+      garage();
       break;
     case 'lang':
       langMenu();

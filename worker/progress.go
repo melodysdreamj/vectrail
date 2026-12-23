@@ -19,8 +19,6 @@ type career struct {
 	V int               `json:"v"`
 	E map[string][5]int `json:"e"`
 	F []string          `json:"f"`
-	N map[string]int    `json:"n"`
-	S []string          `json:"s"`
 	U int               `json:"u"`
 	B struct {
 		Rig   int     `json:"rig"`
@@ -45,13 +43,13 @@ type kept struct {
 
 func within(v, top int) bool { return v >= 0 && v <= top }
 
-// words checks a list of short ids: a letter out of kinds and up to two digits
-func words(list []string, kinds string, most int) bool {
-	if len(list) > most {
+// effects checks the found effects: a letter for the kind and up to two digits
+func effects(list []string) bool {
+	if len(list) > 61 {
 		return false
 	}
 	for _, id := range list {
-		if len(id) < 2 || len(id) > 3 || !strings.Contains(kinds, id[:1]) || strings.Trim(id[1:], "0123456789") != "" {
+		if len(id) < 2 || len(id) > 3 || !strings.Contains("LTFR", id[:1]) || strings.Trim(id[1:], "0123456789") != "" {
 			return false
 		}
 	}
@@ -60,7 +58,7 @@ func words(list []string, kinds string, most int) bool {
 
 func (c *career) valid() bool {
 	const lots = 9000000
-	if c.V != 1 || !within(c.U, lots) || len(c.E) > 42 || len(c.N) > 12 {
+	if c.V != 1 || !within(c.U, lots) || len(c.E) > 42 {
 		return false
 	}
 	for k, r := range c.E {
@@ -69,12 +67,7 @@ func (c *career) valid() bool {
 			return false
 		}
 	}
-	for k, v := range c.N {
-		if len(k) > 8 || !within(v, lots) {
-			return false
-		}
-	}
-	if !words(c.F, "LTFR", 61) || !words(c.S, "rpnwlfst", 160) || !within(c.B.Rig, 8) {
+	if !effects(c.F) || !within(c.B.Rig, 8) {
 		return false
 	}
 	for i, p := range c.B.Parts {

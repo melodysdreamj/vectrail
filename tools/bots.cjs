@@ -3,7 +3,8 @@
 //   node tools/bots.cjs                table of first tries for every event
 //   node tools/bots.cjs --runs 60      more runs for every number
 //   node tools/bots.cjs --tune         search rival pace and limits for the target curve
-//   node tools/bots.cjs --career       whole careers: tries, minutes, gaps between unlocks
+//   node tools/bots.cjs --bare         everybody in the starting car without a single part
+//   node tools/bots.cjs --career       whole careers: tries, minutes, stars and effects
 const { load } = require('./rules.cjs');
 const V = load();
 const arg = (n, d) => {
@@ -48,32 +49,22 @@ function play(n, build, p, opt = {}) {
   while (!g.end) V.step(g, [drive(g, g.cars[0])], 0.01);
   return { g, r: V.judge(g) };
 }
-// Parts the way each of them would fit what they own
+// The car the way each of them would tune it. Everything is open to all of them,
+// but a new driver stays with the starting car and the parts offered after a race.
 function fit(d, kind, r, n = 0, seek = 0) {
-  const own = V.owned(d),
-    parts = own.filter((i) => i[0] === 'p').map((i) => +i.slice(1)),
-    cars = own.filter((i) => i[0] === 'r').map((i) => +i.slice(1));
   const b = JSON.parse(JSON.stringify(d.b));
+  if (kind === 'new') return b;
   const score = (rig, set) => {
     const m = V.tune(rig, set),
       k = m.base,
       R = V.rigs[rig];
     return R.top + k.top + (k.acc - 1) * 40 + (R.turn * k.turn - 1) * 45 + k.push * 0.35 + (R.charge * k.charge - 1) * 18 + (1 - (R.drain / 26) * k.drain) * 45 + k.wind * 0.2 + m.fx.length * 6 + V.bonusOf(V.EVENTS[n], { parts: set }) + (V.EVENTS[n].kind === 'drift' ? V.slideOf({ rig, parts: set }) * 130 : 0) + (seek ? V.activeEffects(rig, set).filter((e) => !d.f.includes(e.id)).length * seek : 0);
   };
-  if (kind === 'new') {
-    // Puts on whatever came last
-    for (const p of parts) b.parts[V.slotOf(p)] = p;
-    b.rig = cars[cars.length - 1];
-    return b;
-  }
   let top = [-1e9];
   const tries = kind === 'skilled' ? 420 : 60;
   for (let i = 0; i < tries; i++) {
-    const set = V.SLOTS.map((_, s) => {
-        const o = parts.filter((p) => V.slotOf(p) === s);
-        return o.length ? o[Math.floor(r() * o.length)] : null;
-      }),
-      rig = cars[Math.floor(r() * cars.length)],
+    const set = V.SLOTS.map((_, s) => s * 8 + Math.floor(r() * 8)),
+      rig = Math.floor(r() * V.rigs.length),
       v = score(rig, set);
     if (v > top[0]) top = [v, rig, set];
   }
@@ -81,15 +72,13 @@ function fit(d, kind, r, n = 0, seek = 0) {
   b.parts = top[2];
   return b;
 }
-// The save of somebody who reaches event n in order with the given stars
-function arrive(n, stars) {
+// The save of somebody who reaches event n and fitted every part that was
+// offered on the way
+function arrive(n) {
   const d = V.freshSave();
-  for (let i = 0; i < n; i++) d.e[i] = [Math.min(3, Math.max(1, Math.round(stars + ((i * 7) % 3) - 1))), 1, 0, 1, 0];
-  const found = Math.min(V.EFFECTS.length, Math.round(n * 1.1));
-  d.f = V.EFFECTS.slice(0, found).map((e) => e.id);
+  for (const p of V.STARTER.slice(0, n)) d.b.parts[V.slotOf(p)] = p;
   return d;
 }
-const STARS = { new: 1.5, average: 2, skilled: 2.8 };
 function rate(n, kind, runs, opt = {}) {
   let won = 0,
     stars = 0,
@@ -97,10 +86,11 @@ function rate(n, kind, runs, opt = {}) {
     walls = 0,
     fx = 0;
   const list = [],
-    d = arrive(n, STARS[kind]);
+    d = arrive(n),
+    start = V.freshSave().b;
   for (let i = 0; i < runs; i++) {
     const r = V.dice(i * 977 + n * 13 + 5),
-      b = fit(d, kind, r, n),
+      b = opt.bare ? start : fit(d, kind, r, n),
       card = n >= 6 && kind !== 'new' ? V.CARDS[Math.floor(r() * V.CARDS.length)] : null,
       o = play(n, b, opt.p || PEOPLE[kind], { ...opt, card, seed: i + 1 });
     if (o.r.stars) won++;
@@ -133,7 +123,7 @@ if (arg('career', false)) {
   for (let n = 0; n < V.EVENTS.length; n++) {
     if (only && n !== only - 1) continue;
     if (pick && !pick.includes(n)) continue;
-    const [a, b, c] = ['new', 'average', 'skilled'].map((k) => rate(n, k, runs));
+    const [a, b, c] = ['new', 'average', 'skilled'].map((k) => rate(n, k, runs, { bare: arg('bare', false) }));
     console.log(
       `${label(n).padEnd(34)} ${pc(a.won)}   ${pc(b.won)}    ${pc(c.won)}     ${a.stars.toFixed(1)} ${b.stars.toFixed(1)} ${c.stars.toFixed(1)}     ${b.time.toFixed(0).padStart(4)}    ${a.walls.toFixed(1)} ${b.walls.toFixed(1)} ${c.walls.toFixed(1)}     ${b.fx.toFixed(1)}`,
     );
@@ -161,6 +151,8 @@ function tuneAll() {
     if (pick && !pick.includes(n)) continue;
     if (part && n % part[1] !== part[0]) continue;
     const e = V.EVENTS[n],
+      // The first league can be won in the starting car as it is
+      bare = (kind) => kind === 'new' && V.leagueOf(n) < 1,
       [want, wantNew, wantTop] = wanted(n);
     if (e.crew) {
       const find = (kind, w) => {
@@ -169,7 +161,7 @@ function tuneAll() {
         for (let i = 0; i < 7; i++) {
           const mid = (lo + hi) / 2;
           // The first race is measured with somebody who only steers
-          if (rate(n, kind, runs, { pace: mid, p: n || kind !== 'new' ? undefined : ONLYSTEER }).won >= w) lo = mid;
+          if (rate(n, kind, runs, { pace: mid, p: n || kind !== 'new' ? undefined : ONLYSTEER, bare: bare(kind) }).won >= w) lo = mid;
           else hi = mid;
         }
         return (lo + hi) / 2;
@@ -182,7 +174,7 @@ function tuneAll() {
       const free = { noclock: true },
         a = rate(n, 'average', runs * 2, free),
         s = rate(n, 'skilled', runs * 2, free),
-        w = rate(n, 'new', runs * 2, free),
+        w = rate(n, 'new', runs * 2, { ...free, bare: bare('new') }),
         v = (o) => o.list.map((r) => (e.kind === 'time' ? r.val.time : e.kind === 'drift' ? r.val.score : -r.val.time));
       const up = e.kind !== 'time',
         easy = up ? Math.min : Math.max,
@@ -205,44 +197,38 @@ function careers() {
         plays = 0,
         dry = 0,
         worst = 0,
-        early = 0,
         league = 0,
         full = 0;
-      const marks = [];
       while (plays < 400) {
-        let n = V.nextEvent(d);
-        // Everything won: go round the events that still miss a star
+        const n = V.nextEvent(d);
         if (V.starsOf(d, n)) {
-          const open = V.EVENTS.map((_, i) => i).filter((i) => V.starsOf(d, i) < 3);
-          if (!open.length || full) break;
-          n = open.reduce((a, i) => (d.e[i][3] < d.e[a][3] ? i : a));
+          // Every event is won
+          full = min;
+          break;
         }
         const row = d.e[n] || [0, 0, 0, 0, 0],
           help = kind === 'skilled' ? 0 : V.helpOf(row[4]),
-          b = fit(d, kind, r, n, V.starsOf(d, 41) ? 40 : 6),
+          b = fit(d, kind, r, n, 6),
           o = play(n, b, PEOPLE[kind], { card: n >= 6 ? V.CARDS[Math.floor(r() * 18)] : null, help, seed: plays * 13 + s }),
+          had = V.starsOf(d, n),
           res = V.settle(d, o.g, o.r);
         d.b = b;
+        const offer = V.STARTER.find((p) => b.parts[V.slotOf(p)] == null);
+        if (offer != null) b.parts[V.slotOf(offer)] = offer;
         plays++;
         min += o.g.time / 60 + 0.5;
-        if (res.fresh.length) {
-          if (!early) early = min;
-          worst = Math.max(worst, dry);
-          dry = 0;
-        } else dry++;
-        if (!league && V.starsOf(d, 35)) {
-          league = min;
-          marks.push(`champion after ${plays} plays`);
-        }
-        if (!full && V.owned(d).length === V.FREE.length + 97) full = min;
+        // A star, an effect or a better result
+        if (V.starsOf(d, n) > had || res.found.length || res.better) dry = 0;
+        else worst = Math.max(worst, ++dry);
+        if (!league && V.starsOf(d, 35)) league = min;
         if (kind === 'new' && league) break;
       }
-      all.push({ min, plays, worst, early, league, full, items: V.owned(d).length, stars: V.allStars(d), fx: d.f.length, marks });
+      all.push({ plays, worst, league, full, stars: V.allStars(d), fx: d.f.length });
     }
     for (const a of all)
       console.log(
         kind.padEnd(8),
-        `first unlock ${a.early.toFixed(1)} min, longest run without one ${a.worst} plays, champion after ${(a.league / 60).toFixed(1)} h, every unlock after ${a.full ? (a.full / 60).toFixed(1) + ' h' : '-'}, stopped at ${(a.min / 60).toFixed(1)} h, ${a.plays} plays, stars ${a.stars}, items ${a.items}, effects ${a.fx}`,
+        `champion after ${(a.league / 60).toFixed(1)} h, every event won after ${a.full ? (a.full / 60).toFixed(1) + ' h' : '-'}, ${a.plays} plays, longest run without a star, an effect or a better result ${a.worst} plays, stars ${a.stars}, effects ${a.fx}`,
       );
   }
 }

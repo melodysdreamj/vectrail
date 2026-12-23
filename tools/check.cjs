@@ -15,7 +15,6 @@ const root = path.join(__dirname, '..'),
   read = (f) => fs.readFileSync(path.join(root, f), 'utf8'),
   scripts = fs.readdirSync(ui).filter((f) => f.endsWith('.js') && !['locales.js', 'bridge.js'].includes(f)),
   manifest = JSON.parse(read('leafen-service-app.json'));
-const GIFTS = [...V.EVENT_GIFTS, ...V.STAR_GIFTS.map((r) => r[1]), ...V.FX_GIFTS.map((r) => r[1]), ...V.FEATS.map((r) => r[2])];
 
 // Course, car, ticks, finish time and a digest of the whole race, taken from
 // version 1.0.1. Ranked and online races must never leave these numbers. They
@@ -114,7 +113,7 @@ test('parts: eight traits in five slots, every pair of traits has its own link',
 });
 
 // ---- career ---------------------------------------------------------------
-test('events: goals get harder, gifts are different, courses are all used', () => {
+test('events: goals get harder, courses are all used', () => {
   assert.equal(V.EVENTS.length, 42);
   V.EVENTS.forEach((e, n) => {
     assert.equal(e.goals.length, 3);
@@ -122,65 +121,85 @@ test('events: goals get harder, gifts are different, courses are all used', () =
     if (e.kind === 'time') assert.ok(a > b && b > c && e.best < c, `event ${n}`);
     if (['drift', 'check'].includes(e.kind)) assert.ok(a < b && b < c, `event ${n}`);
   });
-  assert.equal(new Set(GIFTS).size, GIFTS.length);
-  assert.equal(GIFTS.filter((id) => id[0] === 'p').length, 40);
   assert.equal(new Set(V.EVENTS.map((e) => e.t)).size, V.courses.length);
 });
-test('every unlock can be reached in every order', () => {
-  for (let run = 0; run < 60; run++) {
-    const d = V.freshSave(),
-      r = V.dice(run * 31 + 1);
-    let plays = 0;
-    // A player picks any open event, wins some stars and tries what they own
-    while (V.owned(d).length < V.FREE.length + GIFTS.length + V.courses.length - 3) {
-      assert.ok(++plays < 6000, `run ${run} got stuck with ${V.owned(d).length} items`);
-      const open = V.EVENTS.map((_, n) => n).filter((n) => V.eventOpen(d, n));
-      assert.ok(open.length && V.eventOpen(d, V.nextEvent(d)), 'no event is open');
-      const n = open[Math.floor(r() * open.length)],
-        was = V.starsOf(d, n);
-      d.e[n] = [Math.max(was, Math.floor(r() * 4)), 1, 0, 1, 0];
-      const own = V.owned(d),
-        parts = V.SLOTS.map((_, s) => {
-          const o = own.filter((id) => id[0] === 'p' && V.slotOf(+id.slice(1)) === s);
-          return o.length ? +o[Math.floor(r() * o.length)].slice(1) : null;
-        }),
-        rigs = own.filter((id) => id[0] === 'r').map((id) => +id.slice(1));
-      // Half of the time a set is put together on purpose
-      const like = Math.floor(r() * 8);
-      if (r() < 0.5) V.SLOTS.forEach((_, s) => own.includes('p' + (s * 8 + like)) && (parts[s] = s * 8 + like));
-      for (const e of V.activeEffects(rigs[Math.floor(r() * rigs.length)], parts)) if (!d.f.includes(e.id)) d.f.push(e.id);
-      for (const [w] of V.FEATS) d.n[w] = (d.n[w] || 0) + (w === 'score' ? 900 : 4);
-    }
+// A save as version 2.1.0 wrote it, half way through: 21 events won, with the
+// totals (n) and the seen unlocks (s) that later versions no longer read
+const HALF = {
+  v: 1,
+  e: Object.fromEntries([...Array(21).keys()].map((n) => [n, [1 + (n % 3), 61000 + n, n % 2, 2 + (n % 4), 0]])),
+  f: ['L01', 'L13', 'L22', 'T4', 'F2', 'R1'].filter((id) => V.EFFECT[id]),
+  n: { passes: 212, jump: 77, score: 183000 },
+  s: ['p1', 'r2', 'n14', 'w3', 'l5', 'f1', 's2', 't3'],
+  u: 40,
+  b: { rig: 3, parts: [4, 10, 19, 26, 38], look: [6, 2, 3, 1, 1] },
+  o: { sound: true, music: false, low: false, lang: 'ko', load: [1, 6, 2, 3, 1, 1] },
+};
+const same = (a, b, told) => assert.equal(JSON.stringify(a), JSON.stringify(b), told);
+test('everything is open from the first start, with an empty and with an old save', () => {
+  for (const start of [null, HALF]) {
+    const d = V.readSave(start && JSON.stringify(start)).doc,
+      named = start ? 'old save' : 'empty save';
+    // Every car, part and look may be chosen and is kept
+    const keep = (b) => same(V.cleanSave({ ...d, b }).b, b, named);
+    V.rigs.forEach((_, rig) => keep({ rig, parts: [null, null, null, null, null], look: [0, 0, 0, 0, 0] }));
+    V.PARTS.forEach((_, p) => keep({ rig: 0, parts: V.SLOTS.map((_, s) => (V.slotOf(p) === s ? p : null)), look: [0, 0, 0, 0, 0] }));
+    [V.paints.length, V.rims.length, V.lights.length, 6, 6].forEach((many, i) => {
+      for (let v = 0; v < many; v++) keep({ rig: 8, parts: [7, 15, 23, 31, 39], look: [0, 0, 0, 0, 0].map((_, j) => (i === j ? v : 0)) });
+    });
+    // Every event starts, with the car as it is and with the last car and parts
+    for (const b of [d.b, { rig: 8, parts: [7, 15, 23, 31, 39], look: [23, 10, 16, 5, 5] }])
+      V.EVENTS.forEach((e, n) => {
+        const g = V.startEvent(n, V.cleanSave({ ...d, b }).b, { seed: 1 }),
+          at = g.cars[0].z;
+        for (let i = 0; i < 400; i++) V.step(g, [[0, false, false, false]], 0.01);
+        assert.ok(g.t === e.t && g.time > 0 && g.cars[0].z > at, `${named}, event ${n}`);
+        // Its result counts, whatever was won before
+        const w = V.cleanSave(d);
+        V.settle(w, g, { ...V.judge(g), stars: 1 });
+        assert.ok(V.starsOf(w, n) >= 1, `${named}, event ${n}`);
+      });
+    // Every course for a test drive
+    V.courses.forEach((_, t) => assert.equal(V.startFree(t, d.b).t, t));
   }
 });
-test('there is always a next goal and a next unlock', () => {
+test('an old save keeps its stars, results, effects, car and settings', () => {
+  const { doc, damaged } = V.readSave(JSON.stringify(HALF));
+  assert.ok(!damaged);
+  const { n, s, ...rest } = HALF;
+  for (const k of Object.keys(rest)) assert.deepEqual(JSON.parse(JSON.stringify(doc[k])), rest[k], k);
+  same(V.mergeSave(doc, HALF), V.mergeSave(HALF, doc), 'a new and an old device join');
+});
+test('the next event: in order, from the last one driven, back to what was left out', () => {
   const d = V.freshSave();
   for (let n = 0; n < 42; n++) {
     assert.equal(V.nextEvent(d), n);
-    assert.ok(V.nextGifts(d).length > 0);
-    d.e[n] = [1, 1, 0, 1, 0];
+    d.e[n] = [n === 7 ? 2 : 3, 1, 0, 1, 0];
   }
+  assert.equal(V.nextEvent(d), 7, 'then the one that still misses a star');
+  d.e[7][0] = 3;
+  assert.equal(V.nextEvent(d), 41, 'then the last one');
+  const e = V.freshSave();
+  assert.equal(V.nextEvent(e, 30), 30);
+  e.e[30] = [1, 1, 0, 1, 0];
+  assert.equal(V.nextEvent(e, 30), 31);
+  for (let n = 31; n < 42; n++) e.e[n] = [1, 1, 0, 1, 0];
+  assert.equal(V.nextEvent(e, 41), 0);
 });
-test('favoured parts are in the garage by the time their event comes', () => {
-  V.EVENTS.forEach((e, n) => {
-    if (e.like == null) return;
-    const d = V.freshSave();
-    for (let i = 0; i < n; i++) d.e[i] = [1, 1, 0, 1, 0];
-    assert.ok(V.owned(d).filter((id) => id[0] === 'p' && +id.slice(1) % 8 === e.like).length >= 2, `event ${n}`);
-  });
+test('the parts offered to a new driver: one for every slot', () => {
+  same([...V.STARTER].map(V.slotOf).sort(), [0, 1, 2, 3, 4]);
 });
 
 // ---- saves ----------------------------------------------------------------
 const played = (list, more = {}) => ({ ...V.freshSave(), e: Object.fromEntries(list), ...more });
 test('two devices: joining keeps everything that either of them earned', () => {
-  const a = played([[0, [3, 70000, 0, 4, 0]], [1, [1, 65000, 0, 2, 0]], [2, [2, 4000, 0, 3, 0]]], { f: ['L13'], n: { passes: 9 }, u: 5 }),
-    b = played([[0, [1, 68000, 1, 2, 0]], [2, [1, 5200, 0, 6, 1]], [3, [2, 64000, 0, 1, 0]]], { f: ['L01'], n: { passes: 4, jump: 3 }, u: 9 });
+  const a = played([[0, [3, 70000, 0, 4, 0]], [1, [1, 65000, 0, 2, 0]], [2, [2, 4000, 0, 3, 0]]], { f: ['L13'], u: 5 }),
+    b = played([[0, [1, 68000, 1, 2, 0]], [2, [1, 5200, 0, 6, 1]], [3, [2, 64000, 0, 1, 0]]], { f: ['L01'], u: 9 });
   const m = V.mergeSave(a, b);
   assert.deepEqual([...m.e[0]], [3, 68000, 1, 4, 0], 'best time is the smaller one');
   assert.deepEqual([...m.e[2]], [2, 5200, 0, 6, 0], 'best drift is the larger one');
   assert.deepEqual([m.e[1][0], m.e[3][0]], [1, 2]);
   assert.deepEqual([...m.f].sort(), ['L01', 'L13']);
-  assert.deepEqual({ ...m.n }, { passes: 9, jump: 3 });
   const again = V.mergeSave(m, a);
   assert.equal(JSON.stringify(again), JSON.stringify(V.mergeSave(again, b)), 'joining twice changes nothing');
 });
@@ -190,18 +209,17 @@ test('damaged and forged saves', () => {
     assert.ok(r.damaged && V.allStars(r.doc) === 0, text);
   }
   assert.ok(!V.readSave('').damaged);
-  const d = V.cleanSave({ v: 1, e: { 0: [9, 1, 0, 0, 0], 99: [3, 1, 0, 0, 0], 1: 'x', 2: [2, 100, 0, 1, 0] }, f: ['nope', 'L00', 'L00', 3], b: { rig: 8, parts: [7, 7, 'a', null, 39], look: [99, 0, 0, 0, 0] }, n: { passes: -4, evil: 1 }, s: ['p1', '<b>'], u: 1e99 });
+  const d = V.cleanSave({ v: 1, e: { 0: [9, 1, 0, 0, 0], 99: [3, 1, 0, 0, 0], 1: 'x', 2: [2, 100, 0, 1, 0] }, f: ['nope', 'L00', 'L00', 3], b: { rig: 9, parts: [8, 7, 'a', null, 40], look: [24, 11, -1, 1.5, '1'] }, n: { evil: 1 }, s: ['<b>'], u: 1e99 });
   assert.deepEqual(Object.keys(d.e), ['2']);
   assert.deepEqual([...d.f], ['L00']);
   assert.deepEqual([d.b.rig, ...d.b.parts, ...d.b.look], [0, null, null, null, null, null, 0, 0, 0, 0, 0]);
-  assert.deepEqual([{ ...d.n }, [...d.s], d.u], [{}, ['p1'], 0]);
+  assert.deepEqual(Object.keys(d).sort(), ['b', 'e', 'f', 'u', 'v']);
+  assert.equal(d.u, 0);
 });
 test('the fullest save stays under the limit', () => {
   const d = V.freshSave();
   V.EVENTS.forEach((_, n) => (d.e[n] = [3, 8999999, 1, 8999999, 8999999]));
   d.f = V.EFFECTS.map((e) => e.id);
-  for (const [w] of V.FEATS) d.n[w] = 8999999;
-  d.s = V.owned(d);
   d.o = { sound: true, music: true, low: false, lang: 'zh-Hant', load: [2, 6, 3, 4, 5, 5] };
   assert.ok(JSON.stringify(V.cleanSave(d)).length < 8000);
 });
@@ -287,7 +305,7 @@ test('58 languages have the same texts, none empty, with the same places to fill
   const built = [
     ...V.courses.map((c) => 'hint' + c.world),
     ...V.EVENTS.map((e) => (e.kind === 'drift' ? 'drift' : 'k_' + e.kind)),
-    ...V.FEATS.map(([what]) => 's_' + what),
+    ...V.EVENTS.filter((e) => e.tip && !['jump', 'draft'].includes(e.tip)).map((e) => 't_' + e.tip),
     ...V.EFFECTS.map((e) => 'w_' + e.when).filter((k) => k !== 'w_undefined'),
     ...[...Array(8).keys()].map((i) => 'p_' + i),
     ...[...Array(5).keys()].map((i) => 'q_' + i),

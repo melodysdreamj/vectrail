@@ -21,24 +21,19 @@ function cleanSave(q) {
       if (count(stars, 3) && count(best, 9e6) && count(author, 1) && count(tries, 9e6) && count(losses, 9e6)) d.e[+n] = [stars, best, author, tries, losses];
     }
   if (Array.isArray(q.f)) d.f = [...new Set(q.f.filter((id) => typeof id === 'string' && EFFECT[id]))];
-  if (plain(q.n)) for (const [w] of FEATS) if (count(q.n[w], 9e6)) d.n[w] = q.n[w];
-  if (Array.isArray(q.s)) d.s = [...new Set(q.s.filter((id) => typeof id === 'string' && /^[rpnwlfst]\d{1,2}$/.test(id)))].slice(0, 160);
   if (count(q.u, 9e6)) d.u = q.u;
-  if (plain(q.b)) d.b = q.b;
   if (plain(q.o)) d.o = { sound: q.o.sound !== false, music: q.o.music !== false, low: !!q.o.low, lang: /^[a-zA-Z-]{0,8}$/.test(q.o.lang || '') ? q.o.lang || '' : '', load: cleanLoad(q.o.load) };
-  d.b = cleanBuild(d, d.b);
+  d.b = cleanBuild(q.b);
   return d;
 }
-// The build may only name things that are owned
-function cleanBuild(d, b) {
-  const have = new Set(owned(d)),
-    f = freshSave().b,
-    look = Array.isArray(b?.look) ? b.look : [],
-    parts = Array.isArray(b?.parts) ? b.parts : [];
+// The build may only name cars, parts and looks that exist, every part in its slot
+function cleanBuild(b) {
+  const parts = Array.isArray(b?.parts) ? b.parts : [];
   return {
-    rig: have.has('r' + b?.rig) ? b.rig : f.rig,
-    parts: SLOTS.map((_, s) => (count(parts[s], 39) && slotOf(parts[s]) === s && have.has('p' + parts[s]) ? parts[s] : null)),
-    look: ['n', 'w', 'l', 'f', 's'].map((k, i) => (count(look[i], 40) && have.has(k + look[i]) ? look[i] : f.look[i])),
+    rig: count(b?.rig, rigs.length - 1) ? b.rig : 0,
+    parts: SLOTS.map((_, s) => (count(parts[s], PARTS.length - 1) && slotOf(parts[s]) === s ? parts[s] : null)),
+    // Paint, rim, light, finish and trail stand in the same order as below
+    look: cleanLoad([0, ...(Array.isArray(b?.look) ? b.look : [])]).slice(1),
   };
 }
 // Standard car of ranked and online races: rig, paint, rim, light, finish, trail
@@ -59,10 +54,8 @@ function mergeSave(a, b) {
       : y;
   }
   d.f = [...new Set([...d.f, ...o.f])];
-  for (const k in o.n) d.n[k] = Math.max(d.n[k] || 0, o.n[k]);
-  d.s = [...new Set([...d.s, ...o.s])];
   d.u = Math.max(d.u, o.u);
-  d.b = cleanBuild(d, late.b);
+  d.b = late.b;
   if (late.o) d.o = late.o;
   return d;
 }

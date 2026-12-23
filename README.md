@@ -8,7 +8,7 @@ Drift through a rainy Seoul, jump between islands and race along a tilted orbita
 
 ## Start a race
 
-- **Career** — Press **Start race**. The next event starts at once and every win opens another one.
+- **Career** — Press **Start race**. The next event starts at once. The **Career** button below it shows all 42 of them, and you can start any one right away.
 - **Solo** — Download [VECTRAIL.html](https://github.com/melodysdreamj/vectrail/releases/download/v2.1.0/VECTRAIL.html) and open it in a browser. You can also open `ui/index.html` from a checkout.
 - **Multiplayer** — A server administrator installs [vectrail-2.1.0.zip](https://github.com/melodysdreamj/vectrail/releases/download/v2.1.0/vectrail-2.1.0.zip) from the Apps section in Leafen. Open VECTRAIL, select a track and choose **Multiplayer → Create room**. Other members can join with the eight-character code.
 - **Guests** — If the server allows guest links, the host can invite up to three guests for two hours. Everyone needs access to the server. The host runs the simulation and must keep the game open. Computer drivers take empty seats.
@@ -38,9 +38,9 @@ Six leagues of six events lead to six rivals, each with a car and a driving styl
 - **Time attack** and **checkpoint run** against the clock.
 - **Drift** for points. Long slides close to the wall count most.
 
-Coloured gates on the road offer a choice while driving: free boost, a shield, better handling and more. From the second league on you pick one of three strategy cards before the start. After two lost tries the game offers help, and more of it after every further loss. A win with help still opens the next event.
+Coloured gates on the road offer a choice while driving: free boost, a shield, better handling and more. From the second league on you pick one of three strategy cards before the start. After two lost tries the game offers help, and more of it after every further loss.
 
-The home screen always shows the next event, the next unlock and what is missing for it. Cars, courses, parts, paints, lights, rims, finishes and trails come one at a time from events, stars, effects and feats. Nothing is sold and nothing depends on luck.
+Everything is open from the first start: every event, course, car, part, paint, light, rim, finish and trail. The home screen suggests the next event you have not won yet. You begin in VX • 07 without parts, and the first results offer a fitting part for each empty slot. Stars, author times and found effects show what you have reached. Nothing is sold and nothing depends on luck.
 
 ## Tuning
 
@@ -54,7 +54,7 @@ That makes 61 effects such as “After a drift: free boost for 0.9 s”. The tun
 
 ## Circuits
 
-Every circuit has a leaderboard and online races. The first three are open from the start, the others open during the career.
+Every circuit has a leaderboard and online races.
 
 | Track | Lap length | Driving tip |
 | --- | ---: | --- |
@@ -78,16 +78,16 @@ Every circuit has a leaderboard and online races. The first three are open from 
 
 Leaderboards and online races use three standard cars without parts, so everybody drives under the same rules. VX 07 gains more speed in a slipstream. RS 07 handles tight turns and builds charge quickly. GT 07 has the highest top speed and longer boosts. These cars drive exactly as in version 1.0.1.
 
-Career progress of a signed-in member is stored in the app database, one row per member, and follows them to other devices. The row holds the account ID and, for each event, the stars, the best result, whether the author time was beaten, the tries and the losses in a row. It also holds the tuning effects found, totals such as jumps and drift points, the unlocks already viewed, the chosen car with its parts and look, the number of finished events and the settings. Only that member sees it in the game. A save that can no longer be read stays as a damaged copy. Two devices that played at the same time are joined, not overwritten. In a plain browser the progress stays in that browser. A guest keeps it until the window closes.
+Career progress of a signed-in member is stored in the app database, one row per member, and follows them to other devices. The row holds the account ID and, for each event, the stars, the best result, whether the author time was beaten, the tries and the losses in a row. It also holds the tuning effects found, the chosen car with its parts and look, the number of finished events and the settings. Only that member sees it in the game. A save that can no longer be read stays as a damaged copy. Two devices that played at the same time are joined, not overwritten. In a plain browser the progress stays in that browser. A guest keeps it until the window closes.
 
-**Updating from 1.0.1:** course records stay and still count. Everybody starts the career at its first event. The three earlier circuits, the standard cars and multiplayer are open at once.
+**Updating from an earlier version:** course records stay and still count. Career progress from 2.0 on is kept, with all stars, best results and found effects.
 
 A room runs in a loop on the server that Leafen renews now and then. Between two races the start button waits for about five seconds. When the server answers a second late, every screen drives on by itself. Should the loop ever stop during a race, the race stands still for everybody with “One moment…” and goes on from the same place.
 
 Choose the trophy to see the top 20 times for each circuit. Leafen stores each member’s fastest finish per track, account ID, display name and car setup in the app database. Members see names, setups and times. Solo browser and guest records stay local where storage is available. The leaderboard is for casual play. The server checks the range of submitted times and trusts the client’s simulation.
 
 <p align="center">
-  <img src="screenshots/mobile-1.jpg" alt="Home screen on a phone with the next event and the next unlock" width="32%">
+  <img src="screenshots/mobile-1.jpg" alt="Home screen on a phone with the next event" width="32%">
   <img src="screenshots/mobile-2.jpg" alt="Racing in portrait with touch controls" width="32%">
 </p>
 
@@ -108,7 +108,7 @@ Pictures are WebP files in `ui/art` and are loaded only when a screen needs them
 | `node tools/pack-data.cjs` | Joins the locale files into `ui/locales.js`. Run it after editing one of them. |
 | `node tools/pack-art.cjs` | Turns a drawn PNG into a WebP file. |
 | `node tools/one-file.cjs` | Builds the one-file edition `VECTRAIL.html` next to the repository. |
-| `node --test tools/check.cjs` | Tests rules, effects, unlocks, saves, database and texts. |
+| `node --test tools/check.cjs` | Tests rules, effects, saves, database and texts. |
 | `node tools/bots.cjs` | Lets a new, an average and a skilled driver play every event. |
 | `node tools/builds.cjs` | Searches the best car for the events and counts how often each one wins. |
 
