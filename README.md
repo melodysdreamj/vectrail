@@ -9,8 +9,8 @@ Drift through a rainy Seoul, jump between islands and race along a tilted orbita
 ## Start a race
 
 - **Career** — Press **Start race**. The next event starts at once. The **Career** button below it shows all 42 of them, and you can start any one right away.
-- **Solo** — Download [VECTRAIL.html](https://github.com/melodysdreamj/vectrail/releases/download/v2.1.0/VECTRAIL.html) and open it in a browser. You can also open `ui/index.html` from a checkout.
-- **Multiplayer** — A server administrator installs [vectrail-2.1.0.zip](https://github.com/melodysdreamj/vectrail/releases/download/v2.1.0/vectrail-2.1.0.zip) from the Apps section in Leafen. Open VECTRAIL, select a track and choose **Multiplayer → Create room**. Other members can join with the eight-character code.
+- **Solo** — Download [VECTRAIL.html](https://github.com/melodysdreamj/vectrail/releases/download/v2.2.0/VECTRAIL.html) and open it in a browser. You can also open `ui/index.html` from a checkout.
+- **Multiplayer** — A server administrator installs [vectrail-2.2.0.zip](https://github.com/melodysdreamj/vectrail/releases/download/v2.2.0/vectrail-2.2.0.zip) from the Apps section in Leafen. Open VECTRAIL, select a track and choose **Multiplayer → Create room**. Other members can join with the eight-character code.
 - **Guests** — If the server allows guest links, the host can invite up to three guests for two hours. Everyone needs access to the server. The host runs the simulation and must keep the game open. Computer drivers take empty seats.
 
 The globe menu offers 58 languages. The standalone game starts in Korean. The Leafen edition uses the account language when available. Some translations are machine-assisted.
