@@ -183,7 +183,7 @@ function menuView(now) {
   try {
     if ($('preview')) {
       const [load, parts] = shown(),
-        need = assets.BODIES[assets.bodyOf(load, parts && parts[4] != null)];
+        need = assets.body[assets.bodyOf(load, parts && parts[4] != null)];
       if (assets.ready(need) || need.tried) gl3d.garage($('preview'), load, now, parts);
       else assets.all(need).then(() => (need.tried = true));
     }

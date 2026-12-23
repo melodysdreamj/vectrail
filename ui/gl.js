@@ -8,6 +8,7 @@ const gl3d = (() => {
   const UNIT = {
     uTab: 0, uNoise: 1, uNorm: 2, uPano: 3, uShadow: 4, uEarth: 5, uRefl: 6, uHull: 7, uCliff: 7, uFac: 7,
     uShop: 8, uTex: 9, uCar: 10, uCarN: 11, uDepth: 12, uBloom: 13, uRays: 14, uFar: 14, uOld: 15,
+    uPond: 5, uTrace: 15, uLens: 12, uHist: 14, uScene: 13, uWet: 13, uRimPic: 10, uShine: 15,
   };
   const ROWS = 236,
     COLS = 12;
@@ -18,13 +19,14 @@ const gl3d = (() => {
     coarse = false,
     calm = false;
   const pics = assets.pics;
+  let wet = null; // water, spray, tracks: gl-wet.js
   let tex = {},
     progs = {},
     meshes = {},
     worlds = {},
     targets = null,
     ubo = null,
-    U = new Float32Array(292);
+    U = new Float32Array(384);
   let scale = 1,
     capScale = 1,
     slow = 0,
@@ -32,6 +34,7 @@ const gl3d = (() => {
     lastT = 0,
     holdUntil = 0,
     gpuMs = 0,
+    gpuRaw = 0,
     query = null,
     queryBusy = false,
     size = [0, 0],
@@ -93,13 +96,14 @@ const gl3d = (() => {
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(kind, t);
   }
+  let finest = 0; // asked once: the question waits for all that is under way
   function setup(kind, wrapS, wrapT, mip, aniso = 0) {
     gl.texParameteri(kind, gl.TEXTURE_WRAP_S, wrapS);
     gl.texParameteri(kind, gl.TEXTURE_WRAP_T, wrapT);
     gl.texParameteri(kind, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(kind, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     const e = aniso && gl.getExtension('EXT_texture_filter_anisotropic');
-    if (e) gl.texParameterf(kind, e.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(aniso, gl.getParameter(e.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    if (e) gl.texParameterf(kind, e.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(aniso, (finest = finest || gl.getParameter(e.MAX_TEXTURE_MAX_ANISOTROPY_EXT))));
   }
   function picture(img, { linear = false, wrapS = gl.CLAMP_TO_EDGE, wrapT = gl.CLAMP_TO_EDGE, aniso = 4 } = {}) {
     const t = gl.createTexture();
@@ -562,7 +566,7 @@ const gl3d = (() => {
       f = gl.createFramebuffer(),
       t = gl.createTexture();
     bind(4, t);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, n, n);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, n, n * 1.5);
     setup(gl.TEXTURE_2D, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE, false);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
@@ -570,7 +574,7 @@ const gl3d = (() => {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0);
     gl.drawBuffers([gl.NONE]);
     gl.readBuffer(gl.NONE);
-    return { f, t, w: n, h: n };
+    return { f, t, w: n, h: n * 1.5 };
   }
   const low = () => !!opts.low;
   function inner() {
@@ -596,6 +600,8 @@ const gl3d = (() => {
     const q = low() ? 0.34 : 0.5;
     o.refl = target(Math.round(w * q), Math.round(h * q), gl.RGBA16F, { depth: true, mip: true });
     o.ldr = target(w, h, gl.RGBA8);
+    // Without several samples a dot the edges are smoothed at the drawn size, before the picture is enlarged
+    if (!o.ms) o.even = target(w, h, gl.RGBA8);
     o.rays = target(Math.max(8, w >> 2), Math.max(8, h >> 2), gl.RGBA16F);
     o.rays2 = target(o.rays.w, o.rays.h, gl.RGBA16F);
     o.down = [];
@@ -630,11 +636,11 @@ const gl3d = (() => {
 
   // ---- set up --------------------------------------------------------------
   const LISTS = [
-    ['road', 'sweep', 'ground', 'prop', 'block', 'card', 'koi', 'sky', 'water', 'car', 'dust', 'rain', 'cone', 'ribbon', 'flame', 'holo', 'perk', 'aura', 'part', 'board', 'grade', 'blur'],
-    ['road', 'sweep', 'ground', 'prop', 'isle', 'card', 'sky', 'water', 'foam', 'shadowProp', 'shadowSweep', 'shadowCar', 'car', 'dust', 'ribbon', 'flame', 'holo', 'perk', 'aura', 'part', 'board', 'grade', 'blur'],
-    ['road', 'sweep', 'prop', 'sky', 'shadowProp', 'shadowSweep', 'shadowCar', 'car', 'dust', 'ribbon', 'flame', 'holo', 'perk', 'aura', 'part', 'board', 'grade', 'blur'],
+    ['road', 'sweep', 'ground', 'prop', 'block', 'card', 'koi', 'sky', 'water', 'car', 'dust', 'rain', 'cone', 'ribbon', 'flame', 'holo', 'perk', 'aura', 'part', 'board', 'grade', 'blur', 'spray', 'drops', 'lens', ...GLCars.LIST],
+    ['road', 'sweep', 'ground', 'prop', 'isle', 'card', 'sky', 'water', 'foam', 'shadowProp', 'shadowSweep', 'shadowCar', 'car', 'dust', 'ribbon', 'flame', 'holo', 'perk', 'aura', 'part', 'board', 'grade', 'blur', 'spray', 'salt', 'drops', ...GLCars.LIST, 'autoshade'],
+    ['road', 'sweep', 'prop', 'sky', 'shadowProp', 'shadowSweep', 'shadowCar', 'car', 'dust', 'ribbon', 'flame', 'holo', 'perk', 'aura', 'part', 'board', 'grade', 'blur', 'spray', 'drops', ...GLCars.LIST, 'autoshade'],
   ];
-  const COMMON = [['down', 0], ['up', 0], ['rays', 0], ['fxaa', 0], ['title', 0], ['titleOut', 0], ['studio', 3], ['studioOut', 0], ['car', 3], ['part', 3]];
+  const COMMON = [['down', 0], ['up', 0], ['rays', 0], ['fxaa', 0], ['trace', 0], ['title', 0], ['titleOut', 0], ['studio', 3], ['studioOut', 0], ['part', 3], ['rimpic', 0], ['autocut', 3], ['wheelcut', 3]];
   function resources() {
     progs = {};
     meshes = {};
@@ -659,6 +665,8 @@ const gl3d = (() => {
     if (!fine || !p2.ok) return false;
     noises();
     shapes();
+    GLCars.link({ gl, prog, bind });
+    wet = vtWet.link({ gl, prog, bind, f1, f4, target, free, into, setup, buffer, attrs, vao, meshes, low, calm: () => calm, coarse: () => coarse });
     tex.body = [];
     tex.title = [];
     tex.icons = picture(iconArt(), { linear: true });
@@ -753,7 +761,7 @@ const gl3d = (() => {
     return true;
   }
   // The pictures of a course are in memory; world() may be called
-  const ready = (t) => assets.ready([assets.MOODS[courses[t].mood], ...assets.forCourse(t).slice(1, -2)]);
+  const ready = (t) => assets.ready(assets.place(t));
   function idle(id) {
     // One step of preparation per call while the menu is open: first the
     // programs of the chosen course, then its geometry, then the others
@@ -767,8 +775,10 @@ const gl3d = (() => {
         }
       if (t === w && !worlds[id] && ready(id)) {
         world(id);
+        menu.n = 0;
         return;
       }
+      if (t === w && wet.ahead?.(id)) return;
     }
   }
   function resize(w, h) {
@@ -794,6 +804,8 @@ const gl3d = (() => {
       slow = fast = 0;
       return;
     }
+    // With so much time to spare a size that once failed may be tried again
+    if (gpuMs > 0 && gpuMs < 7 && fast > 0.9 && now - settled > 6000) failedAt = 9;
     if (slow > 0.62 && scale > 0.46) {
       failedAt = scale;
       scale = Math.max(0.45, scale * (gpuMs > 24 ? 0.78 : 0.88));
@@ -1021,34 +1033,14 @@ const gl3d = (() => {
         const wx = (k) => X + k * 1.18 + c.drift * -0.25,
           col = light(c);
         if (!c.air && c.v > 60) {
-          if (t === 0 && !W3.tunnel(C, c.z)) {
-            const k = Math.min(1, c.v / 380);
-            for (let n = many((drift ? 150 : 84) * k); n > 0; n--) {
-              const s = rnd() < 0.5 ? -1 : 1,
-                l = R(0.26, 0.55);
-              particle({ k: 0, s: c.z + R(-0.5, 0.2), x: wx(s) + R(-0.2, 0.2), h: 0.12, vs: ms * R(0.5, 0.8), vx: s * R(0.6, 3.6) - c.drift * R(1, 6), vh: R(1, 3.9), g: 5, z0: R(0.14, 0.3), z1: R(0.9, 2.1), c: [0.36 + 0.2 * rnd(), 0.32, 0.46], a: 0.3, l, e: l, tail: 0.5 });
-            }
-            for (let n = many((drift ? 190 : 100) * k); n > 0; n--) {
-              const s = rnd() < 0.5 ? -1 : 1,
-                l = R(0.18, 0.42);
-              particle({ k: 1, s: c.z + R(-0.4, 0.3), x: wx(s), h: 0.1, vs: ms * R(0.55, 0.92), vx: s * R(1, 6) - c.drift * R(1, 8), vh: R(1, 5.4), g: 14, z0: 0.022, z1: 0.012, c: [0.5, 0.62, 0.85], a: 0.62, l, e: l, len: 0.022 });
-            }
-          }
           if (drift || c.bump > 0.24) {
-            const hot = c.bump > 0.24 ? 330 : 130;
+            const hot = c.bump > 0.24 ? 330 : t ? 130 : 46;
             const side = c.bump > 0.24 ? Math.sign(c.x) : -Math.sign(c.drift);
             for (let n = many(hot); n > 0; n--) {
               const l = R(0.16, 0.5);
               particle({ k: 1, s: c.z + R(-0.5, 0.5) + (c.bump > 0.24 ? R(0, 2.4) : 0), x: wx(side) + (c.bump > 0.24 ? side * 0.3 : R(-0.2, 0.2)), h: R(0.05, 0.4), vs: ms * R(0.62, 1.02), vx: side * R(-3, 6), vh: R(0.8, 5.6), g: 11, z0: 0.03, z1: 0.008, c: t === 2 && rnd() < 0.5 ? [0.3, 1.6, 2.6] : [3.2, 1.35, 0.32], a: 1.25, l, e: l, len: 0.03 });
             }
           }
-          if (t !== 0 && drift)
-            for (let n = many(t === 1 ? 92 : 40); n > 0; n--) {
-              const s = rnd() < 0.5 ? -1 : 1,
-                l = R(0.4, 0.8),
-                w = t === 1 ? 0.92 : 0.12;
-              particle({ k: 0, s: c.z + R(-0.4, 0.2), x: wx(s), h: 0.15, vs: ms * R(0.35, 0.62), vx: s * R(0.2, 2) - c.drift * R(1, 4), vh: R(0.6, 2.2), g: -1, z0: 0.3, z1: R(1.6, 3), c: t === 1 ? [w, w, w] : [0.09, 0.3, 0.42], a: t === 1 ? 0.2 : 0.16, l, e: l, tail: 0.2 });
-            }
         }
         if (c.boost || c.power > 0)
           for (let n = many(72); n > 0; n--) {
@@ -1082,12 +1074,7 @@ const gl3d = (() => {
           if (list.length) o.shown = list[list.length - 1][1];
         }
         if (o.air > 0 && !c.air) {
-          // Touch-down: dust to both sides, no shock ring on the road
-          for (let n = Math.round(56 * amount); n > 0; n--) {
-            const side = rnd() < 0.5 ? -1 : 1,
-              l = R(0.35, 0.8);
-            particle({ k: 0, s: c.z + R(-1, 2.6), x: X + side * R(1.5, 2.2), h: R(0.1, 0.35), vs: ms * R(0.72, 0.95), vx: side * R(4, 12), vh: R(0.4, 2.2), g: 0, z0: 0.35, z1: R(1.3, 2.8), c: [0.92, 0.93, 0.95], a: 0.2, l, e: l, tail: 0.2 });
-          }
+          // What a touch-down throws up is in gl-wet.js
           if (own) st.land = 1;
         }
       }
@@ -1378,7 +1365,61 @@ const gl3d = (() => {
     const both = Math.min(o.from, goal) === k && Math.max(o.from, goal) === k + 1;
     return both ? (goal > k ? o.part : 1 - o.part) : goal - k;
   }
+  // A car whose model is there is drawn as a model, see gl-cars.js
+  const real = (p, q, eye) => (q && q.m ? Object.assign(p, { car: q, base: add(q.base, eye, -1), u: q.U, eye, dist: Math.hypot(...add(q.base, eye, -1)) }) : p);
+  function drawModel(p, mir, own, mat, study) {
+    const c = p.c,
+      q = p.car,
+      small = low(),
+      col = light(c),
+      d = study ? 0 : p.dist,
+      rim = c.load[2] === 1 ? col : c.load[2] ? RIMCOL[c.load[2]] : [0, 0, 0],
+      hot = T === 2 || c.boost || c.power > 0 || c.air;
+    const at = GLCars.draw(q, {
+      T: study ? 3 : T,
+      mat,
+      eye: p.eye,
+      study,
+      wet: study || T || W3.tunnel(C, q.s) ? 0 : Math.min(1, (look(C).rain || 0) * 2),
+      light: col,
+      hot: study ? 0.4 : hot ? (T === 1 ? 0.35 : 0.95) : 0.12,
+      rim: [...rim, c.load[2] ? 1 : 0],
+      away: own || study || mir < 0 ? 0 : smooth(22, 75, d),
+      fine: !!study || (mir > 0 && (own || (!small && d < 14))),
+      pixel: study ? 0 : (U[59] * 2) / Math.max(1, U[93]),
+      small,
+      seen: study || p.seen === undefined ? 1 : p.seen,
+      size: study ? 999 : U[93] / (U[59] * 2) / Math.max(1, d), // pixels a metre at the car
+      lod: mir < 0 ? 2 : study ? 0 : GLCars.near(q, own, U[93] / (U[59] * 2) / Math.max(1, d), small),
+    }, mir);
+    const part = wingOf(c);
+    if (part == null || p.seen < 0.5) return;
+    // A bolted wing stands with its feet on the tail
+    const t = traitOf(part),
+      m = wingMesh(t, assets.bodyOf(c.load, true)),
+      w = q.m.h.wing,
+      drop = vtBodies[assets.bodyOf(c.load, true)].wing[3],
+      u = prog('part', study ? 3 : T),
+      hue = hex(HUES[t]),
+      s = w.half / 1.24,
+      o = add(add(at.base, q.u, w.y + drop), q.n, w.z),
+      pc = [1, 3, 5].map((i) => parseInt(paints[c.load[1]].slice(i, i + 2), 16) / 255);
+    f4(u.uA, o[0], o[1], o[2], q.s);
+    gl.uniformMatrix3fv(u.uB, false, [...q.r.map((v) => v * s), ...q.u, ...q.n]);
+    gl.uniformMatrix4fv(u.uM, false, at.mat);
+    f1(u.uMir, 1);
+    f4(u.uPaint, pc[0], pc[1], pc[2], c.load[4] || 0);
+    f4(u.uHue, hue[0], hue[1], hue[2], study ? 1.15 : c.boost || c.power > 0 ? 2.8 : 1.5);
+    gl.bindVertexArray(m.v);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLES, m.n[0], m.n[1]);
+    gl.depthMask(false);
+    gl.drawArrays(gl.TRIANGLES, m.n[0] + m.n[1], m.n[2]);
+    solid();
+  }
   function drawCar(p, mir, own, mat, study) {
+    if (p.car) return drawModel(p, mir, own, mat, study);
     const c = p.c,
       B = shape(c);
     if (!B) return;
@@ -1516,6 +1557,28 @@ const gl3d = (() => {
     const u = prog('flame'),
       col = light(c);
     blendAdd();
+    // The trait of a fitted engine colours the flame, the burst engine lengthens it
+    const fl = 0.86 + 0.14 * Math.sin(time * 61 + c.i),
+      e = c.m ? c.m.parts[0] : null,
+      hue = e == null ? col : hex(HUES[traitOf(e)]).map((v, i) => v * 0.7 + col[i] * 0.3),
+      long = e != null && traitOf(e) === 3 ? 1.35 : 1;
+    f4(u.uCol, hue[0] * 1.25 + 0.04, hue[1] * 1.25 + 0.04, hue[2] * 1.25 + 0.04, power);
+    gl.bindVertexArray(meshes.quad);
+    if (p.car) {
+      const q = p.car,
+        // The same in the mirror of the road: every point and direction turned over
+        turned = (v, at) => (mir < 0 ? add(v, q.U, -2 * dot(at ? add(v, q.o, -1) : v, q.U)) : v),
+        A = add(turned(q.base, true), p.eye, -1),
+        back = turned(q.n);
+      gl.uniformMatrix3fv(u.uB, false, [...turned(q.r), ...turned(q.u), ...back]);
+      f1(u.uMir, 1);
+      for (const [x, h, z, w] of q.m.h.flame) {
+        f4(u.uA, ...add(A, back, z - 0.2), 0);
+        f4(u.uF, x, h, (2.1 + power * 1.5) * fl * long, w * 1.5);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+      return;
+    }
     // The exhausts follow the tail of the drawn view
     const B = shape(c)?.b || 0,
       { rear, axle, flame, scale: big } = vtBodies[B],
@@ -1528,15 +1591,8 @@ const gl3d = (() => {
     f4(u.uA, A[0], A[1], A[2], 0);
     gl.uniformMatrix3fv(u.uB, false, [p.r[0] * cs, p.r[1] * cs, p.r[2] * cs, ...p.u, ...p.back]);
     f1(u.uMir, mir);
-    gl.bindVertexArray(meshes.quad);
-    const fl = 0.86 + 0.14 * Math.sin(time * 61 + c.i);
-    // The trait of a fitted engine colours the flame, the burst engine lengthens it
-    const e = c.m ? c.m.parts[0] : null,
-      hue = e == null ? col : hex(HUES[traitOf(e)]).map((v, i) => v * 0.7 + col[i] * 0.3),
-      long = e != null && traitOf(e) === 3 ? 1.35 : 1;
     for (const [x, h, w, ln] of flame) {
       f4(u.uF, x, h, (2.1 + power * 1.5) * fl * ln * long, w);
-      f4(u.uCol, hue[0] * 1.25 + 0.04, hue[1] * 1.25 + 0.04, hue[2] * 1.25 + 0.04, power);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
   }
@@ -1616,9 +1672,13 @@ const gl3d = (() => {
         roll: Math.sin(time * 59) * 0.004 * q - me.steer * 0.012 + (T === 1 ? Math.sin((me.airtime || 0) * 3) * me.air * 0.05 : 0),
       };
     const lane = me.lane || 0,
-      cam = cameraAt(C, me.z, me.x, lane, me.air, st.look, fov, size[0], size[1], extra),
+      // Own car first, then the nearest: four of them shade the road
+      order = cars.map((c) => [c === me ? -1 : c.z < me.z - 7 ? 1e4 : Math.abs(c.z - me.z), c]).sort((a, b) => a[0] - b[0]).map((v) => v[1]),
+      stood = GLCars.stand(C, order, me, dt, time, st.cars.map((o) => o.brake)),
+      free = gl3d.view && GLCars.eyeOf(gl3d.view, stood[0], size[0], size[1]),
+      cam = free || cameraAt(C, me.z, me.x, lane, me.air, st.look, fov, size[0], size[1], extra),
       tau0 = calm ? 0.0001 : 1 / 82,
-      old = cameraAt(C, me.z - (me.v / 3.6) * tau0, me.x - (me.dx || 0) * tau0, lane, me.air, st.look, fov, size[0], size[1], extra);
+      old = free || cameraAt(C, me.z - (me.v / 3.6) * tau0, me.x - (me.dx || 0) * tau0, lane, me.air, st.look, fov, size[0], size[1], extra);
     const L = look(C),
       mid = heading(C, T ? cam.s : me.z),
       sd = sunDir(C, mid),
@@ -1664,8 +1724,7 @@ const gl3d = (() => {
     U.set([w, h, 1 / w, 1 / h], 92);
     U.set([...cam.road.u, 0], 96);
     U.set([cam.eye[0] - old.eye[0], cam.eye[1] - old.eye[1], cam.eye[2] - old.eye[2], dt], 100);
-    const order = [me, ...cars.filter((c) => c !== me)];
-    const poses = order.map((c) => pose(g, c, cam, time));
+    const poses = order.map((c, k) => real(pose(g, c, cam, time), stood[k], cam.eye));
     for (const p of poses) p.mix = viewMix(st.cars[p.c.i], Math.min(5, Math.abs(p.rel) / VIEW), now);
     for (let k = 0; k < 4; k++) {
       const p = poses[k];
@@ -1677,18 +1736,36 @@ const gl3d = (() => {
       const col = light(p.c),
         away = T === 0 && k ? 0.34 * smooth(22, 75, p.dist) : 0,
         hot = T === 2 ? 1 : p.c.boost || p.c.power > 0 ? 1 : Math.max(away, p.c.load[2] ? 0.16 : 0.05);
-      U.set([p.c.z, p.X, p.c.air, p.yaw - p.f.yaw], 104 + k * 4);
+      U.set([stood[k].s, stood[k].x, p.c.air, stood[k].rel], 104 + k * 4);
       U.set([...col, hot], 120 + k * 4);
     }
     U.set(W.data || (W.data = layoutData(C)), 136);
     U.set(nextGate(g, me), 276);
     U.set([st.cars[me.i]?.brake || 0, st.flash, st.land, 0], 144);
+    // A rival close behind would stand between the lens and one's own car: it fades away
+    // there, with its shade on the road. Far enough to the side it may stay
+    const ahead = dot(poses[0].base, cam.f);
+    poses.forEach((p, k) => {
+      p.seen = !p.car || !k || gl3d.view ? 1 : Math.max(smooth(ahead - 4.6, ahead - 3.2, dot(p.base, cam.f)), smooth(4.2, 5.4, Math.abs(dot(p.base, cam.r))));
+      stood[k].seen = p.seen;
+    });
+    GLCars.block(U, 292, stood);
+    // Middle of each sharp shadow picture in the map of the sun
+    const tiled = T > 0 && !low() ? poses.filter((p) => p.car && p.dist < 90 && p.seen >= 0.5).slice(0, 5) : [];
+    const tileAt = (k, j) => (k ? 371 + k + j * 4 : 380 + j);
+    U.fill(-9, 372, 384);
+    tiled.forEach((p, k) => {
+      const q = add(p.base, p.u, 0.5);
+      for (const j of [0, 1]) U[tileAt(k, j)] = 0.5 + 0.5 * (U[32 + j] * q[0] + U[36 + j] * q[1] + U[40 + j] * q[2] + U[44 + j]);
+      p.car.tile = true;
+    });
     gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, U);
     streams(g, me, cars);
+    wet.step(g, me, cars, time + 40, dt, fresh || !dt);
     const mat = matU;
     mat.set(U.subarray(0, 16));
-    const rivals = poses.slice(1).sort((a, b) => b.dist - a.dist).filter((p) => dot(p.base, cam.f) > 0.6);
+    const rivals = poses.slice(1).sort((a, b) => b.dist - a.dist).filter((p) => p.seen > 0.02 && dot(p.base, cam.f) > (p.car ? -3.2 : 0.6));
 
     startTimer();
     gl.disable(gl.CULL_FACE);
@@ -1700,6 +1777,7 @@ const gl3d = (() => {
     // 1. Sun shadows
     if (T > 0 && !low()) {
       into(targets.shadow, gl.DEPTH_BUFFER_BIT);
+      gl.viewport(0, 0, 2048, 2048);
       solid();
       bind(4, null);
       gl.enable(gl.POLYGON_OFFSET_FILL);
@@ -1714,12 +1792,22 @@ const gl3d = (() => {
         for (const p of W.props) if (p.terrain) instanced(p, p.inst, u, p.n, s - 60, s + 190);
         cards(1, 'trees', 1, s, 60, 190, 1);
       }
-      const u = prog('shadowCar');
-      gl.bindVertexArray(meshes.hull.v);
       for (const p of poses) {
+        if (tiled.includes(p) || p.seen < 0.5) continue;
+        if (p.car) {
+          GLCars.shadow(p.car, cam.eye);
+          continue;
+        }
+        const u = prog('shadowCar');
+        gl.bindVertexArray(meshes.hull.v);
         f4(u.uC, p.c.z, p.X, p.H, p.yaw - p.f.yaw);
         gl.drawArrays(gl.TRIANGLES, 0, meshes.hull.n);
       }
+      tiled.forEach((p, k) => {
+        const n = k ? 512 : 1024;
+        gl.viewport(k ? 1024 + ((k - 1) & 1) * 512 : 0, 2048 + (k ? ((k - 1) >> 1) * 512 : 0), n, n);
+        GLCars.shadow(p.car, cam.eye, [U[tileAt(k, 0)] * 2 - 1, U[tileAt(k, 1)] * 2 - 1, 27]);
+      });
       gl.disable(gl.POLYGON_OFFSET_FILL);
       bind(4, targets.shadow.t);
     }
@@ -1757,6 +1845,7 @@ const gl3d = (() => {
     solid();
     {
       const u = prog('road');
+      wet.road(C);
       if (T === 2) bind(7, tex.hull, gl.TEXTURE_2D_ARRAY);
       gl.bindVertexArray(meshes.grid.v);
       const lanes = T === 1 ? [[-8, 0, -1], [0, 8, 1]] : [[-8, 8, 0]];
@@ -1844,6 +1933,7 @@ const gl3d = (() => {
     drawRibbons(1);
     for (const p of rivals) {
       drawCar(p, 1, false, mat);
+      if (p.seen < 0.5) continue;
       drawFlame(p, 1, time);
       drawAura(p, 1, mat);
     }
@@ -1851,6 +1941,7 @@ const gl3d = (() => {
     drawFlame(poses[0], 1, time);
     drawAura(poses[0], 1, mat);
     drawDust(1);
+    wet.drops(me, targets);
     if (L.rain && !W3.tunnel(C, me.z + 6)) {
       blendAdd();
       const u = prog('rain');
@@ -1869,9 +1960,11 @@ const gl3d = (() => {
 
     // 4. Image effects
     gl.disable(gl.DEPTH_TEST);
+    wet.spray(me, targets, targets.scene, near, L.far);
     into(targets.mb);
     bind(9, targets.scene.t);
     bind(12, targets.scene.d);
+    bind(13, targets.wet.t);
     {
       const u = prog('blur'),
         p = poses[0],
@@ -1902,6 +1995,7 @@ const gl3d = (() => {
       f4(u.uP, sx, sy, 0.92, 1);
       tri();
     }
+    const drip = wet.lens(me, targets, L.rain && !W3.tunnel(C, me.z) ? L.rain : 0, dt);
     into(targets.ldr);
     {
       const u = prog('grade');
@@ -1916,14 +2010,21 @@ const gl3d = (() => {
       f4(u.uP, S[0], S[1], S[2], S[3]);
       f4(u.uG, calm ? 0 : 0.0012 + st.boost * 0.005, st.boost, st.flash * 0.05, seen * (T === 2 ? 0.5 : 0.3));
       f4(u.uSun, sx, sy, seen * (T === 2 ? 1 : 0.5), T === 2 ? 1 : 0);
-      f4(u.uDrop, L.rain && !calm && !low() && !W3.tunnel(C, me.z) ? 0.055 : 0, 0, 0, 0);
+      f4(u.uDrop, drip[0], drip[1], 0, 0);
+      tri();
+    }
+    if (targets.even) {
+      const u = prog('fxaa', 0);
+      into(targets.even);
+      bind(9, targets.ldr.t);
+      f4(u.uP, 1 / w, 1 / h, 0, 1);
       tri();
     }
     into(null);
     {
       const u = prog('fxaa', 0);
-      bind(9, targets.ldr.t);
-      f4(u.uP, 1 / w, 1 / h, 0.22, 0);
+      bind(9, (targets.even || targets.ldr).t);
+      f4(u.uP, 1 / w, 1 / h, 0.22, targets.even ? 2 : 0);
       tri();
     }
     stopTimer();
@@ -2053,7 +2154,10 @@ const gl3d = (() => {
       if (gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
         if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) {
           const ms = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
-          gpuMs = gpuMs ? gpuMs * 0.9 + ms * 0.1 : ms;
+          gpuRaw = ms;
+          // A picture in which the driver still builds programs takes seconds and
+          // says nothing about the next one: it moves the mean only a little
+          gpuMs = gpuMs ? gpuMs * 0.9 + Math.min(ms, gpuMs * 1.6 + 4) * 0.1 : Math.min(ms, 12);
         }
         queryBusy = false;
       }
@@ -2088,7 +2192,7 @@ const gl3d = (() => {
   }
 
   // ---- title screen --------------------------------------------------------
-  const menu = { id: -1, old: -1, k: 1, px: 0, py: 0, tx: 0, ty: 0 };
+  const menu = { id: -1, old: -1, k: 1, px: 0, py: 0, tx: 0, ty: 0, n: 0 };
   addEventListener('pointermove', (e) => {
     menu.tx = (e.clientX / innerWidth) * 2 - 1;
     menu.ty = (e.clientY / innerHeight) * 2 - 1;
@@ -2108,6 +2212,9 @@ const gl3d = (() => {
       menu.id = id;
     }
     menu.k = Math.min(1, menu.k + dt * 1.25);
+    // The cars get ready one small step at a time, a race then finds them there
+    // (first the course, or both wait for each other)
+    if (++menu.n > 20 && menu.n % 8 === 0 && (Object.keys(worlds).length || menu.n > 300)) GLCars.ahead();
     menu.px += (menu.tx - menu.px) * Math.min(1, dt * 3);
     menu.py += (menu.ty - menu.py) * Math.min(1, dt * 3);
     alloc();
@@ -2213,6 +2320,22 @@ const gl3d = (() => {
     p.mix = viewMix((meshes.show = meshes.show || { view: -1, from: -1, part: 1, at: now }), Math.min(5, Math.abs(rel) / VIEW), now);
     // Keep the turning car centred
     p.base[0] = -rel * 0.42 + (full ? 0.5 : 0);
+    // A model turns all the way round, slower where it looks best, seen from
+    // a little above; up moves the picture so that the car stays in the middle
+    const spin = calm ? 0.6 : time * 0.36 + 0.42 * Math.sin(time * 0.72 - 1.1),
+      away = 8.7,
+      down = -1.75,
+      right = full ? 0.95 : 0,
+      q = GLCars.turntable(c, assets.bodyOf(load, wingOf(c) != null), spin, [right, down, away]),
+      zoom = Math.min(((f * away) / dist) * 0.72, q ? (0.9 * asp) / (q.wide + right / away) : 9),
+      up = (1.1 / away) * zoom + (full ? 0.06 : 0);
+    if (q) {
+      Object.assign(p, { car: q, eye: [0, 0, 0], base: q.base, dist: away });
+      matrix(m, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1], asp / zoom, 1 / zoom, 0.1, 50);
+      m[9] += up;
+      GLCars.block(U, 292, [q]);
+      for (let k = 0; k < 4; k++) U.set(k ? [-1e6, 0, 1, 0] : [away, q.base[0], 0, spin], 104 + k * 4);
+    }
     U.set([0, 0, 0, time % 4000], 48);
     U.set([W2, H2, 1 / W2, 1 / H2], 92);
     gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
@@ -2222,19 +2345,24 @@ const gl3d = (() => {
     into(ms || room, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
-    const line = (low * f) / dist + 0.032 * f;
+    const line = q ? (down * zoom) / (away + 6) + up : (low * f) / dist + 0.032 * f;
     let u = prog('studio', 3);
     const floor = (pass) => {
       u = prog('studio', 3);
       f4(u.uP, asp, line - 0.02, pass, 0);
+      f4(u.uE, zoom, down, q ? 1 : 0, up);
       gl.uniform3f(u.uGlow, col[0], col[1], col[2]);
       tri();
     };
     floor(0);
     drawCar(p, -1, true, m, true);
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
     floor(1);
+    if (q) gl.clear(gl.DEPTH_BUFFER_BIT);
     drawCar(p, 1, true, m, true);
+    gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.depthMask(true);
     if (ms) {
@@ -2278,13 +2406,14 @@ const gl3d = (() => {
     ready,
     labels,
     lock: false,
+    view: null, // a free eye for tools/cars/drive.cjs
     get on() {
       return ok;
     },
     setScale(v) {
       scale = v;
     },
-    info: () => ({ inner: targets && [targets.w, targets.h], canvas: size, scale: +scale.toFixed(3), gpuMs: +gpuMs.toFixed(2), msaa: !!targets?.ms, parts: st.parts.length, programs: Object.keys(progs).length }),
+    info: () => ({ inner: targets && [targets.w, targets.h], canvas: size, scale: +scale.toFixed(3), gpuMs: +gpuMs.toFixed(2), gpuRaw, msaa: !!targets?.ms, parts: st.parts.length, programs: Object.keys(progs).length }),
     lose: () => gl.getExtension('WEBGL_lose_context'),
   };
 })();

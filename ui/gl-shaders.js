@@ -14,6 +14,9 @@ layout(std140) uniform Frame{
  // cLay: length, first jump, jump period, length of a pad cell; cTun: underpass from, to, rain
  // cBand: from, to, side, soft edge; cPad: lane, kind, from; cSky: colours of the light mood
  vec4 cBand[8],cPad[16],cSky[8],cGate,cLane[3];
+ // Wheels, see gl-cars.js: cw[car*4+wheel]: s, x, load, angle; cm[car]: speed, slip, metres in the air, half a tyre
+ // cs: places of the sharp shadow pictures of single cars
+ vec4 cw[16],cm[4],cs[3];
 };
 const float LIFT=6.,SEA=-30.;
 #define LEN cLay.x
@@ -124,21 +127,35 @@ vec3 haze(vec3 c,vec3 P){
  return c;
 #endif
 }
-float shadowAt(vec3 P,float bias){
+// Near cars have a sharp picture of their own beside the map: one of 1024, four of 512
+float carTile(vec3 p,int k,vec2 t,vec2 o){
+ vec2 uv=k==0?vec2(t.x*.5,(t.y+2.)/3.):vec2(.5+(float((k-1)&1)+t.x)*.25,(2.+(float((k-1)>>1)+t.y)*.5)/3.);
+ o*=vec2(1.5/2048.,1.5/3072.);p.z-=.00004;
+ return .25*(textureLod(uShadow,vec3(uv+o,p.z),0.)+textureLod(uShadow,vec3(uv-o,p.z),0.)+textureLod(uShadow,vec3(uv+vec2(-o.y,o.x)*.6,p.z),0.)+textureLod(uShadow,vec3(uv-vec2(-o.y,o.x)*.6,p.z),0.));}
+vec2 tileOf(int i){return i==1?vec2(cs[0].x,cs[1].x):i==2?vec2(cs[0].y,cs[1].y):i==3?vec2(cs[0].z,cs[1].z):vec2(cs[0].w,cs[1].w);}
+// near: with the shadows of the cars, for everything on which they can fall
+float shadowOf(vec3 P,float bias,bool near){
 #if T==1||T==2
  if(fx.y>.5)return 1.;
  vec4 q=SVP*vec4(P,1.);vec3 p=q.xyz*.5+.5;
  if(p.x<0.||p.y<0.||p.x>1.||p.y>1.||p.z>1.)return 1.;
- float r=ign(gl_FragCoord.xy)*6.283,s=0.;vec2 o=vec2(cos(r),sin(r))*(1.4/2048.);
+ float r=ign(gl_FragCoord.xy)*6.283,s=0.,k=1.;vec2 o=vec2(cos(r),sin(r));
+ // cs: middles of the pictures, across and along the map: four rivals, then one's own car
+ if(near){const float H=.49/27.;vec4 m=max(abs(p.x-cs[0]),abs(p.y-cs[1]));vec2 m0=abs(p.xy-cs[2].xy);
+ if(max(m0.x,m0.y)<H)k=carTile(p,0,(p.xy-cs[2].xy)*27.+.5,o);
+ if(min(min(m.x,m.y),min(m.z,m.w))<H){
+  float b=min(min(m.x,m.y),min(m.z,m.w));int i=m.x==b?1:m.y==b?2:m.z==b?3:4;k=min(k,carTile(p,i,(p.xy-tileOf(i))*27.+.5,o));}}
+ vec2 e=smoothstep(vec2(.5),vec2(.42),abs(p.xy-.5));p.y*=2./3.;o*=vec2(1.4/2048.,1.4/3072.);
  p.z-=bias;
- s+=texture(uShadow,vec3(p.xy+o,p.z));s+=texture(uShadow,vec3(p.xy-o,p.z));
- s+=texture(uShadow,vec3(p.xy+vec2(-o.y,o.x)*.5,p.z));s+=texture(uShadow,vec3(p.xy-vec2(-o.y,o.x)*.5,p.z));
- vec2 e=smoothstep(vec2(.5),vec2(.42),abs(p.xy-.5));
- return mix(1.,s*.25,e.x*e.y);
+ s+=textureLod(uShadow,vec3(p.xy+o,p.z),0.)+textureLod(uShadow,vec3(p.xy-o,p.z),0.);
+ s+=textureLod(uShadow,vec3(p.xy+vec2(-o.y,o.x)*.5,p.z),0.)+textureLod(uShadow,vec3(p.xy-vec2(-o.y,o.x)*.5,p.z),0.);
+ return k*mix(1.,s*.25,e.x*e.y);
 #else
  return 1.;
 #endif
 }
+float shadowAt(vec3 P,float bias){return shadowOf(P,bias,false);}
+float shadowNear(vec3 P,float bias){return shadowOf(P,bias,true);}
 #if T==0
 // Pools below the street lamps, or the white hoops of the underpass
 vec3 lampLight(float s,float x,float h,vec3 N,vec3 R,vec3 U,vec3 F){
@@ -163,11 +180,16 @@ void main(){
  Fr f=frameAt(s);float x=mix(uX.x,uX.y,aG.y),h=0.;
  // The inner edge of a forked lane leaves room for the bodywork
  x-=uX.z*f.b.y*1.15*(uX.z<0.?aG.y:1.-aG.y);
- float w=x+uX.z*f.b.y*14.;h=max(uX.z,0.)*f.b.y*LIFT;
+ float w=0.;
+#if T==1
+ // The painted kerb stands 5 cm high: three columns of the grid move to its edge
+ float e=(uX.z<0.?aG.y:1.-aG.y)*12.,on=1.-smoothstep(.3,.9,f.b.y);if(e<2.5&&e>.5)x=uX.z*(e<1.5?7.385:7.34);if(e<1.5)w=.05*on;
+#endif
+ h=max(uX.z,0.)*f.b.y*LIFT+w;w=x+uX.z*f.b.y*14.;
  vS=vec4(s,x,f.b.y,f.b.w);vR=f.r;vU=f.u;vF=f.f;
  vP=f.c+f.r*w+f.u*h;gl_Position=VP*vec4(vP,1.);}`,
     fs: `in vec4 vS;in vec3 vP,vR,vU,vF;out vec4 o;
-uniform vec4 uX;uniform sampler2D uRefl;uniform sampler2DArray uHull;
+uniform vec4 uX;uniform sampler2D uRefl,uPond,uTrace;uniform sampler2DArray uHull;${GLCars.road}
 float aa(float d,float w){return 1.-smoothstep(-w,w,d);}
 float line(float x,float c,float h,float w){float d=abs(x-c)-h;return aa(d,w)*min(1.,h/w*1.2);}
 float padAt(float s,out float a,out float kind){
@@ -207,19 +229,7 @@ void main(){
  float edge=max(line(x,-7.18,.085,fw),line(x,7.18,.085,fw));
  float wear=.72+.28*smoothstep(.3,.6,n2.r);
  // contact shadows, brake glow and coloured light below the cars
- float ao=0.;vec3 glow=vec3(0.),warm=vec3(0.);
- for(int i=0;i<4;i++){
-  float ds=s-car[i].x;if(abs(ds)>60.)continue;
-  float lx=x+uX.z*vS.z*14.-car[i].y;float cy=cos(car[i].w),sy=sin(car[i].w);
-  vec2 q=vec2(lx*cy-(ds-1.7)*sy,(ds-1.7)*cy+lx*sy);
-  float on=sat(1.-car[i].z*3.);
-  vec2 e=abs(q)-vec2(1.12,2.15);float bx=length(max(e,0.))+min(max(e.x,e.y),0.);
-  ao=max(ao,on*(1.-smoothstep(-.55,.75,bx)));
-  float r=length(vec2(q.x*.62,q.y*.42));
-  glow+=cc[i].rgb*cc[i].a*on*exp(-r*r*.62)*1.4;
-  float bk=-(q.y+2.3);
-  warm+=vec3(1.,.02,.03)*on*smoothstep(-.4,.7,bk)*exp(-max(bk,0.)*.42)*exp(-q.x*q.x*.42)*(i==0?.32+kp.x:.4);
- }
+ vec3 glow,warm;vec2 cd=carLight(s,x+uX.z*vS.z*14.,glow,warm);float ao=1.-cd.x*cd.y;
  float pa,pk,px=padAt(s,pa,pk);float pad=0.;vec3 padc=vec3(0.);
  if(px<90.&&(uX.z==0.||px*uX.z>0.)){
   float lx=x-px,w=pk>1.5?3.4:1.56;pad=aa(abs(lx)-w,fw);
@@ -231,70 +241,91 @@ void main(){
   if(pk>1.5){pad*=1.-smoothstep(62.,74.,pa);padc=vec3(.10,.05,.0)+vec3(1.,.5,.03)*(ch*1.6*scan+rim*1.8);}
  }
  float start=0.;{float q=mod(s,LEN);if(q<2.)start=1.;}
+ // What the tyres left here in the last seconds, see gl-wet.js
+#if T==1
+ vec2 tr=texture(uTrace,vec2((x+uX.z*vS.z*14.)/44.+.5,s*.00390625)).rg;
+#else
+ vec2 tr=texture(uTrace,vec2(x*.0625+.5,s*.00390625)).rg;
+#endif
+ tr*=(1.-smoothstep(170.,225.,s-run.x))*smoothstep(-13.5,-11.,s-run.x);
  float chk=mod(floor(x)+floor(s*1.),2.);
  vec3 c;
 #if T==0
  float tun=under(s)?1.:0.;
- float pud=smoothstep(.47,.6,n1.r*.72+n2.g*.28+.05*sin(s*.13))*(1.-tun*.55);
- pud=max(pud,smoothstep(5.6,7.6,abs(x))*.55*(1.-tun));
+ // mm: how deep the water stands. A ragged shore out of the noise of the asphalt
+ float ws=texture(uPond,vec2(s/LEN,x*.0625+.5)).r,mm=ws*ws*25.,rag=n1.r*.66+n2.g*.34-.5;
+ float film=max(smoothstep(.05,.6,mm),.42*tun),lvl=mm+rag*(5.+mm*.35);
+ float deep=smoothstep(4.6,7.2,lvl)*(1.-tr.r*.35);
+ float pud=max(smoothstep(-.02,.12,rag+.03*sin(s*.13))*.8*film*(1.-tun*.45),smoothstep(1.7,4.4,lvl));
+ float dry1=sat(tr.r*(1.15-n2.b*.5))*(1.-deep*.7);pud*=1.-dry1*.85;
  // Ripples from falling drops
- vec2 rip=vec2(0.);
- if(dist<34.&&tun<.5&&cTun.z>0.){for(int k=0;k<2;k++){
+ vec2 rip=vec2(0.);float ring=0.;
+ if(dist<(fx.y>.5?16.:34.)&&tun<.5&&cTun.z>0.&&run.z<48.){for(int k=0;k<2;k++){
   vec2 p=vec2(x,s)*(k==0?2.1:3.3)+float(k)*7.3,id=floor(p),f=fract(p)-.5;
   float h=h21(id+float(k)*31.),t=fract(eye.w*(1.1+h*.5)+h);vec2 c0=(vec2(h21(id+3.),h21(id+9.))-.5)*.5;
-  vec2 v=f-c0;float r=length(v),w=sin((r-t*.42)*46.)*exp(-abs(r-t*.42)*22.)*(1.-t);rip+=v/(r+.03)*w;}
-  rip*=.55*(1.-smoothstep(14.,34.,dist));}
- float rough=mix(.62,.06,pud);
- vec2 nd=bump*mix(.62,.1,pud)+rip*(.12+.5*pud);
+  vec2 v=f-c0;float r=length(v),w=sin((r-t*.42)*46.)*exp(-abs(r-t*.42)*22.)*(1.-t);rip+=v/(r+.03)*w;ring+=max(w,0.)*(1.-t)*.13+exp(-r*r*1100.)*smoothstep(.14,.02,t)*1.3;}
+  float seen1=film*(1.-smoothstep(14.,34.,dist))*(1.-smoothstep(24.,48.,run.z));rip*=.6*seen1;ring*=seen1*(1.-smoothstep(12.,45.,run.z));}
+ // The film creeps to the lower side; wheels stir it up
+ if(dist<30.&&fx.y<.5)rip+=(texture(uNorm,vec2(x*.9+eye.w*.09,s*.37-eye.w*.05)).xy-.5)*.34*pud*(1.-smoothstep(12.,30.,dist));
+ if(tr.g>.01)rip+=(textureLod(uNorm,vec2(x*1.7,s*.6+eye.w*.7),dist*.06).xy-.5)*tr.g*1.6;
+ float rough=mix(mix(.92,.62,film),.06,pud)*(1.-.8*deep)+.3*dry1;
+ vec2 nd=bump*mix(.62,.1,pud)*(1.-.75*deep)+rip*(.12+.5*pud);
  vec3 N=normalize(U+R*nd.x*.55+F*nd.y*.55);
  vec2 off=vec2(nd.x*.075,nd.y*.12)*(.35+.65*near);
- float smear=mix(.34,.045,pud)*(.55+.45*near);vec3 rf=vec3(0.);float w=0.;
- int taps=fx.y>.5?6:11;
+ float smear=mix(.34,mix(.045,.014,deep),pud)*(.55+.45*near);vec3 rf=vec3(0.);float w=0.;
+ // The sharper the mirror, the fewer looks into it are needed
+ int taps=int(fx.y>.5?mix(6.,2.6,pud):mix(10.,4.,pud)+.5);
  for(int i=0;i<taps;i++){float t=(float(i)+.35+dn*.3)/float(taps);float k=1.-t*.78;
   vec2 p=uv+off+vec2(0.,(t*t-.12)*smear);
-  rf+=textureLod(uRefl,clamp(p,vec2(.002),vec2(.998)),1.+rough*3.2+t*1.7).rgb*k;w+=k;}
+  rf+=textureLod(uRefl,clamp(p,vec2(.002),vec2(.998)),(1.+t*1.7)*(1.-.75*deep)+rough*3.2).rgb*k;w+=k;}
  rf/=w;rf=min(rf,vec3(9.));
  vec3 amb=textureLod(uRefl,vec2(clamp(.5+x*.03,.1,.9),.52),6.5).rgb;
- vec3 alb=mix(vec3(.018,.021,.028),vec3(.034,.038,.048),n2.b)*(1.-.45*pud);
+ vec3 alb=mix(vec3(.018,.021,.028),vec3(.034,.038,.048),n2.b)*(1.-.45*pud)*mix(1.9,1.,film);
  float seam=line(x,0.,.02,fw);
- vec3 li=lampLight(s,x,0.,N,R,U,F)+amb*1.5+vec3(.05,.055,.09)+cSky[0].rgb;
+ vec3 li=lampLit(s,x,N,R,U,F)+amb*1.5+vec3(.05,.055,.09)+cSky[0].rgb;
  // Head lights of the followed car
- float hd=s-car[0].x-3.4,hl=x+uX.z*vS.z*14.-car[0].y-car[0].w*hd*.8;
+ float hd=s-car[0].x-2.9,hl=x+uX.z*vS.z*14.-car[0].y-car[0].w*hd*.8;
  float hq=max(hd,0.),beam=smoothstep(0.,7.,hd)*exp(-hq*.03)*exp(-hl*hl/(2.6+hq*.42+hq*hq*.004))*(1.-car[0].z);
  li+=vec3(.86,.95,1.)*beam*2.6;
  float mark=max(lanes,edge)*wear*(1.-.35*pud);
  alb=mix(alb,vec3(.55,.6,.66),mark);
  c=alb*li;c+=mark*vec3(.3,.36,.45)*(.12+beam*.5);
- float fr=mix(.2,.5,pud)+mix(.42,.5,pud)*pow(1.-cosv,3.);
+ float fr=mix(.2,.5,pud)+mix(.42,.5,pud)*pow(1.-cosv,3.);fr*=mix(.45,1.,film)*(1.-.45*dry1);
  c=mix(c,rf,fr*.12)+rf*fr*mix(vec3(.95,.97,1.),vec3(1.),pud);
- c+=glow*(.2+.8*pud)+warm*(.7+1.2*pud);
+ // The skin of the water rises at the shore and catches light; torn water is white
+ c+=ring*(amb*1.1+li*.12+rf*.35);c+=rf*deep*(1.-deep)*.7+(amb*.8+li*.09)*tr.g*(.05+.95*n2.g*n2.g*n1.b*1.6)*film*.3;
+ c+=glow*(.2+.8*pud)+warm*(.42+.5*pud)*(1.-.72*deep);// deep water mirrors the lamps, it does not glow
  if(start>0.)c=mix(c,vec3(chk)*(.45*li+.25)+rf*.35,.86);
  if(pad>0.)c=mix(c,padc*vec3(.5,.62,.72)+rf*.2,pad);
- c*=1.-ao*.86;c+=glow*ao*.12;
+ c*=1.-ao*.97;c+=glow*ao*.12;
 #elif T==1
- float sh=shadowAt(vP,.0009);
+ float sh=shadowNear(vP,.0009)*cd.y;if(fx.y>.5)sh*=mix(.1,1.,barred(s,x+uX.z*vS.z*14.,vec3(dot(sun.xyz,R),dot(sun.xyz,U),dot(sun.xyz,F))));
  float grain=.82+.36*n2.r;grain*=.94+.12*n1.g;
  vec3 alb=vec3(.155,.172,.215)*grain;
  float tyre=exp(-pow((abs(abs(x)-2.)-.85)*1.6,2.));alb*=1.-.16*tyre*n1.b*1.5;
+ alb*=1.-.78*min(tr.r,1.)*(.55+.6*n2.r);
  float cur=smoothstep(7.32,7.36,abs(x));float strp=step(.5,fract(s/7.));
  alb=mix(alb,mix(vec3(.86,.87,.86),vec3(.95,.2,.035),strp),cur*step(vS.z,.98));
  float inner=uX.z!=0.?smoothstep(-.5,-.54,x*uX.z)*step(.03,vS.z):0.;alb=mix(alb,mix(vec3(.86),vec3(.95,.2,.035),strp),inner);
  float joint=aa(abs(mod(s+6.,24.)-12.)-.05,fs)*min(1.,.08/fs);alb*=1.-.55*joint;
  float mark=max(lanes,edge);alb=mix(alb,vec3(.9,.92,.92),mark*wear);
  vec3 N=normalize(U+(R*bump.x+F*bump.y)*.35);
+ // Face and ribs of the kerb
+ if(abs(x)>7.2){float ax=abs(x),on=cur*(1.-smoothstep(.3,.9,vS.z)),fc=aa(abs(ax-7.362)-.022,fw)*(1.-smoothstep(.3,.9,vS.z)),rb=cos(s*9.);
+  N=normalize(N-R*sign(x)*fc*.9+F*sin(s*9.)*.16*on*min(1.,.2/fs));alb*=1.-.35*on*smoothstep(-.7,-1.,rb)*min(1.,.1/fs);alb*=1.-.5*line(ax,7.325,.014,fw)*(1.-smoothstep(.3,.9,vS.z));}
  float nl=max(dot(N,sun.xyz),0.);
  // Take-off zone glows with moving arrows
  float I=isle(s)-cLay.z+1800.;float zone=smoothstep(1726.,1736.,I);
  if(I>1726.){float a=fract((I+abs(mod(x+4.,4.)-2.)*2.2)*.125-eye.w*1.7);float g=smoothstep(.45,.55,a)*(1.-smoothstep(.85,.97,a))*step(abs(x),6.6);
   padc=max(padc,vec3(.0,.42,.80)*g*.85);alb=mix(alb,vec3(.03,.09,.17),.75*zone*step(abs(x),6.7));}
- c=alb*(sunC.rgb*nl*sh*(1.-ao*.8)+ambU.rgb*(1.-ao*.75));
+ c=alb*(sunC.rgb*nl*sh+ambU.rgb*(1.-ao*.94));
  vec3 Hh=normalize(V+sun.xyz);c+=sunC.rgb*sh*pow(max(dot(N,Hh),0.),60.)*.07*(1.-ao);
  c+=skyCol(reflect(-V,U),5.)*pow(1.-cosv,5.)*.3*(1.-ao);
  if(start>0.)c=mix(c,vec3(chk*.85+.04)*(sunC.rgb*nl*sh+ambU.rgb),.94);
  c=mix(c,c*.25+padc,pad)+padc*(1.-pad)*zone;
  c+=glow*.16+warm*.1;
 #else
- float sh=shadowAt(vP,.0011);
+ float sh=shadowNear(vP,.0011)*cd.y;if(fx.y>.5)sh*=mix(.1,1.,barred(s,x,vec3(dot(sun.xyz,R),dot(sun.xyz,U),dot(sun.xyz,F))));
  vec2 tuv=vec2(x*.125+.5,s*.0833);
  vec3 tx=texture(uHull,vec3(tuv,3.)).rgb;
  float gl=smoothstep(.0,.6,sin(s*.0077+1.)-.25);// glass sections
@@ -315,7 +346,7 @@ void main(){
  float mark=lanes*wear;float amberL=edge;
  alb=mix(alb,vec3(.86,.9,.95),mark);
  float nl=max(dot(N,sun.xyz),0.);
- c=alb*(sunC.rgb*nl*sh*1.15*(1.-ao*.7)+ambU.rgb*(1.-ao*.7));
+ c=alb*(sunC.rgb*nl*sh*1.15+ambU.rgb*(1.-ao*.94));
  vec3 Hh=normalize(V+sun.xyz);
  float an=pow(max(1.-abs(dot(Hh,R))*1.6,0.),1.)*pow(max(dot(N,Hh),0.),90.);
  c+=sunC.rgb*sh*an*(.55+.9*win)*(1.-ao);
@@ -325,7 +356,9 @@ void main(){
  c+=vec3(1.,.36,.04)*amberL*2.6+vec3(.1,.8,1.)*frame1*.3;
  float pulse=smoothstep(.93,1.,fract(s/47.-eye.w*1.9))*exp(-pow((abs(x)-6.2)*7.,2.));
  c+=vec3(.15,.85,1.)*pulse*4.;
- c+=glow*.5+warm*.35;
+ // The rail stays hot where a car has slid over it
+ {float hot=tr.r*(.35+.95*texture(uNoise,vec2(x*1.9,s*.021)).b);c+=mix(vec3(.02,.34,1.),vec3(.6,.92,1.),hot)*hot*hot*2.2;alb*=1.;}
+ c+=glow*.36+warm*.35;
  if(start>0.)c=mix(c,vec3(chk*.8+.02)*(sunC.rgb*nl*sh+ambU.rgb+.3)+rf*.2,.9);
  c=mix(c,padc+rf*.15,pad);
 #endif
@@ -389,7 +422,7 @@ void main(){
   c+=skyCol(vec3(0.,.1,1.),6.)*.02;
  }
 #elif T==1
- float sh=uMir>0.?shadowAt(vP,.0012):1.,nl=max(dot(N,sun.xyz),0.);vec3 a=vec3(.92,.93,.92);
+ float sh=uMir>0.?shadowNear(vP,.0012):1.,nl=max(dot(N,sun.xyz),0.);vec3 a=vec3(.92,.93,.92);
  if(m==0||m==5){if(m==5&&vS.z<.03)discard;float p=step(.5,fract(s/12.));a=mix(vec3(.9,.92,.92),vec3(.98,.19,.03),p*step(-.15,h));
   float seam=smoothstep(.05+fs,.02,abs(mod(s,6.)-3.));a*=(.9+.16*n.r)*(1.-.45*seam);if(h<-.15)a=vec3(.8,.82,.84);}
  else if(m==1){float post=smoothstep(.07+fs,.04,abs(mod(s,3.)-1.5));a=vec3(.82,.86,.9);}
@@ -401,7 +434,7 @@ void main(){
  c+=a*(sunC.rgb*nl*sh+mix(ambD.rgb,ambU.rgb,N.y*.5+.5));
  if(m==1)c+=skyCol(reflect(-V,N),3.)*.3;
 #else
- float sh=uMir>0.?shadowAt(vP,.0014):1.,nl=max(dot(N,sun.xyz),0.);
+ float sh=uMir>0.?shadowNear(vP,.0014):1.,nl=max(dot(N,sun.xyz),0.);
  vec3 cy=cSky[7].rgb;
  if(m==0||m==4){
   vec3 t=texture(uHull,vec3(s*.075,vL.z*.32,m==4?1.:(vL.z>2.7?0.:3.))).rgb;
@@ -941,7 +974,7 @@ void main(){// aP: s x h side, aC rgba, aW width and length position
     vs: `layout(location=0) in vec2 aP;uniform vec4 uA;uniform mat3 uB;uniform vec4 uF;uniform float uMir;out vec2 vT;out vec3 vP;
 void main(){// uF: x offset, height, length, width
  vec3 a=uA.xyz+uB[0]*uF.x+uB[1]*uF.y*uMir+uB[2]*.12,b=a+uB[2]*uF.z;float k=aP.y+.5;vec3 p=mix(a,b,k);
- vec3 t=normalize(b-a),n=cross(t,normalize(p));float ln=length(n);n=ln>1e-3?n/ln:uB[0];
+ vec3 t=normalize(b-a),n=cross(t,normalize(p));float ln=length(n);n=ln>1e-3?n/ln:uB[0];if(dot(n,uB[0])<0.)n=-n;// else the two cancel out and the flame has no width
  n=normalize(mix(uB[0],n,smoothstep(.05,.35,ln)));
  p+=n*aP.x*uF.w*mix(1.,2.1,k);p+=uB[1]*uMir*(-.08*k);vT=vec2(aP.x*2.,k);vP=p;gl_Position=VP*vec4(p,1.);}`,
     fs: `in vec2 vT;in vec3 vP;out vec4 o;uniform vec4 uCol;void main(){
@@ -1061,7 +1094,12 @@ void main(){int kind=int(vC.a+.5);vec2 q=vC.yz;float wide=fwidth(q.y);vec2 grid=
   S.blur = {
     plain: 1,
     vs: quad,
-    fs: `in vec2 vT;out vec4 o;uniform sampler2D uTex,uDepth;uniform vec4 uP,uHeat;uniform float uCap;// uP: x strength, y near, z far, w radial; uCap: longest streak
+    fs: `in vec2 vT;out vec4 o;uniform sampler2D uTex,uDepth,uWet;uniform vec4 uP,uHeat;uniform float uCap;// uP: x strength, y near, z far, w radial; uCap: longest streak
+// Spray lies on a layer of its own, see gl-wet.js
+// a car clears the motion mask; in front of a car the spray never closes
+vec4 over(vec3 c,float a){vec4 w=texture(uWet,vT);float most=mix(1.,.17,smoothstep(.6,.1,a)),l=most*(1.-exp(-w.a/most));
+ // and dark parts of it stay dark, even when the sun lights the smoke
+ vec3 y=vec3(.3,.59,.11);l*=mix(1.,min(1.,(.016+.26*dot(c,y))/max(dot(w.rgb,y)/max(w.a,.01)*l,1e-3)),smoothstep(.6,.1,a));return vec4(c*(1.-l)+w.rgb*(w.a<.002?1.:l/w.a),1.);}
 void main(){
  vec4 c0=texture(uTex,vT);float z=texture(uDepth,vT).r,vz=uP.y*uP.z/(uP.z-z*(uP.z-uP.y));
  vec2 n=vT*2.-1.;vec3 P=(cf.xyz+cr.xyz*n.x*cr.w+cu.xyz*n.y*cu.w)*vz;
@@ -1073,11 +1111,11 @@ void main(){
  if(uHeat.w>0.){vec2 h=(vT-uHeat.xy)*vec2(res.x*res.w,1.);float a=exp(-dot(h,h)/(uHeat.z*uHeat.z))*uHeat.w;
   // Hot air bends the road, never the car itself
   vec2 w=(texture(uNoise,vT*vec2(3.,2.)+vec2(0.,eye.w*1.3)).rg-.5)*.022*a*c0.a;vec4 q=texture(uTex,vT+w);if(q.a>.9)c0=q;v+=w*.3;}
- if(l*res.y<.75||c0.a<.02){o=vec4(c0.rgb,1.);return;}
+ if(l*res.y<.75||c0.a<.02){o=over(c0.rgb,c0.a);return;}
  // As many taps as the streak has pixels, about two apart: no noise needed
  int m=int(clamp(ceil(l*res.y*.25),2.,12.));float w=1.;vec3 s=min(c0.rgb,vec3(24.));vec2 e=v*c0.a*.5/float(m);
  for(int i=1;i<=m;i++){for(int k=-1;k<2;k+=2){vec4 t=textureLod(uTex,vT+e*float(i*k),0.);t.a=smoothstep(.93,.97,t.a);s+=min(t.rgb,vec3(24.))*t.a;w+=t.a;}}
- o=vec4(s/w,1.);}`,
+ o=over(s/w,c0.a);}`,
   };
   S.down = {
     plain: 1,
@@ -1115,19 +1153,21 @@ vec3 aces(vec3 x){const mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.0482
  x=a*x;x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081);return sat(b*x);}
 vec3 film(vec3 x){// keeps saturated paint-like colours
  vec3 k=x*(1.+x*.36)/(1.+x*.80);return sat(k*1.1);}
-vec2 drops(vec2 uv,float t){vec2 s=vec2(0.);float asp=res.x*res.w;
- for(int k=0;k<2;k++){float g=k==0?7.:12.;vec2 p=vec2(uv.x*asp,uv.y)*g+float(k)*3.7;vec2 id=floor(p),f=fract(p)-.5;
-  float h=h21(id+.5),a=fract(t*(.16+.2*h)+h*7.);if(h<.72)continue;
-  vec2 c=(vec2(h21(id+4.),h21(id+8.))-.5)*.55;vec2 rad=normalize(uv-vec2(.5,.45)+1e-4);c+=rad*a*a*.35;
-  vec2 v=f-c;float al=dot(v,rad),pr=dot(v,vec2(-rad.y,rad.x));float r=length(vec2(al*mix(1.,.55,a),pr*1.25))/(.10+.10*h21(id+2.));
-  float m=smoothstep(1.,.55,r)*(1.-smoothstep(.55,1.,a))*smoothstep(.0,.05,a);s+=v*m*(k==0?1.:.7);}
- return s;}
+uniform sampler2D uLens;// drops on the lens, see gl-wet.js; uDrop: on, mist
 void main(){
  vec2 t=vT;float e=smoothstep(.2,.72,length((vT-.5)*vec2(1.,.8)));
- vec2 dr=vec2(0.);if(uDrop.x>0.){dr=drops(vT,eye.w)*uDrop.x*smoothstep(.17,.5,length(vT-vec2(.5,.42)));t-=dr*.55;}
+ vec4 le=uDrop.x>0.?texture(uLens,vT):vec4(0.);le.rg=le.rg*2.-1.;
+ // The track of a drop bends what is behind it a little
+ float trk=smoothstep(.03,.2,le.b)*(1.-smoothstep(.34,.5,le.b));vec2 tl=le.rg*.33/max(le.b,.05);t+=tl*.05*trk;
  vec2 d=(vT-.5)*uG.x*e;vec3 c;
  if(uG.x>0.){c=vec3(texture(uTex,t+d).r,texture(uTex,t).g,texture(uTex,t-d).b);}else c=texture(uTex,t).rgb;
- vec3 b=texture(uBloom,t).rgb;c+=b*uP.y;c+=length(dr)*b*.6;
+ vec3 b=texture(uBloom,t).rgb;c+=b*(uP.y+uDrop.y*.18*e);
+ if(le.b>.35){// a drop holds the whole view, small and upside down, and a bright rim below
+  float in1=smoothstep(.36,.9,le.b),r=length(le.rg);vec2 q=mix(vT,vec2(.5,.62),.5)-le.rg*(.55+.45*r*r)*vec2(.27,.36);vec3 s=vec3(0.);
+  for(int i=0;i<4;i++)s+=texture(uTex,clamp(q+(vec2(float(i&1),float(i>>1))-.5)*.012,.002,.998)).rgb;s=s*.25+texture(uBloom,q).rgb*uP.y;
+  float rim=smoothstep(.62,.95,r)*sat(dot(le.rg/max(r,.01),vec2(.35,-.94)));s=s*1.08+(b*.8+s*.9+vec3(.05,.055,.07))*rim*1.5+vec3(.75,.8,.9)*smoothstep(.2,.08,length(le.rg-vec2(-.38,.46)))*.55;
+  c=mix(c,s,in1);}
+ else if(trk>0.){float k=dot(tl,vec2(.45,-.9));c=c*(1.+trk*.5*k)+(b*.8+c*.6+vec3(.09,.1,.12))*trk*smoothstep(.25,.8,k);}
  if(uG.w>0.)c+=texture(uRays,t).rgb*uG.w;
  // Lens ghosts while the sun is visible
  if(uSun.z>0.){vec2 a=vec2(res.x*res.w,1.),v=(.5-uSun.xy);vec3 g=vec3(0.);
@@ -1154,15 +1194,18 @@ void main(){
   S.fxaa = {
     plain: 1,
     vs: quad,
-    fs: `in vec2 vT;out vec4 o;uniform sampler2D uTex;uniform vec4 uP;// texel, sharpen
+    fs: `in vec2 vT;out vec4 o;uniform sampler2D uTex;uniform vec4 uP;// texel, sharpen, 1 smooth at the drawn size, 2 only enlarge
 void main(){vec2 p=uP.xy;vec4 m=texture(uTex,vT);
  float a=texture(uTex,vT+p*vec2(-1.,-1.)*.75).a,b=texture(uTex,vT+p*vec2(1.,-1.)*.75).a,c=texture(uTex,vT+p*vec2(-1.,1.)*.75).a,d=texture(uTex,vT+p*vec2(1.,1.)*.75).a;
  float lo=min(m.a,min(min(a,b),min(c,d))),hi=max(m.a,max(max(a,b),max(c,d)));
  vec3 r=m.rgb;
- if(hi-lo>max(.035,hi*.11)){vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d));float k=max((a+b+c+d)*.03,.0078);
+ if(uP.w<1.5&&hi-lo>max(.035,hi*.11)){vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d));float k=max((a+b+c+d)*.03,.0078);
   g=clamp(g/(min(abs(g.x),abs(g.y))+k),-7.,7.)*p;
   vec3 A=.5*(texture(uTex,vT+g*(1./3.-.5)).rgb+texture(uTex,vT+g*(2./3.-.5)).rgb),B=A*.5+.25*(texture(uTex,vT-g*.5).rgb+texture(uTex,vT+g*.5).rgb);
-  float l=dot(B,vec3(.299,.587,.114));r=l<lo||l>hi?A:B;}
+  float l=dot(B,vec3(.299,.587,.114));r=l<lo||l>hi?A:B;
+  // Things one dot wide would break into dashes: the more a dot stands alone, the more it takes from its neighbours
+  if(uP.w>.5){vec4 e=texture(uTex,vT+vec2(p.x,0.)),f=texture(uTex,vT-vec2(p.x,0.)),h=texture(uTex,vT+vec2(0.,p.y)),i=texture(uTex,vT-vec2(0.,p.y));
+   float av=(e.a+f.a+h.a+i.a)*.25,k2=sat(abs(av-m.a)/max(max(hi,max(max(e.a,f.a),max(h.a,i.a)))-min(lo,min(min(e.a,f.a),min(h.a,i.a))),.01));k2=smoothstep(.25,1.,k2)*.8;r=mix(r,(e.rgb+f.rgb+h.rgb+i.rgb)*.25,k2);}}
  else if(uP.z>0.){vec3 s=texture(uTex,vT+vec2(p.x,0.)).rgb+texture(uTex,vT-vec2(p.x,0.)).rgb+texture(uTex,vT+vec2(0.,p.y)).rgb+texture(uTex,vT-vec2(0.,p.y)).rgb;
   r+=clamp(m.rgb*4.-s,-.12,.12)*uP.z;}
  o=vec4(r,1.);}`,
@@ -1216,10 +1259,15 @@ void main(){vec3 c=texture(uTex,vT).rgb+texture(uBloom,vT).rgb*uP.z;c=pow(sat(c)
   };
   S.studio = {
     vs: `out vec2 vT;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vT=p;gl_Position=vec4(p,.9999,1.);}`,
-    fs: `in vec2 vT;out vec4 o;uniform vec4 uP;uniform vec3 uGlow;// uP: aspect, floor line, pass
+    fs: `in vec2 vT;out vec4 o;uniform vec4 uP,uE;uniform vec3 uGlow;// uP: aspect, floor line, pass; uE: opening, height of the floor below the eye, 1 for a real car
+${GLCars.road}
 void main(){vec2 p=vec2(vT.x*uP.x,vT.y);float fl=uP.y;vec3 c;
  if(uP.z>.5){float k=smoothstep(fl,-1.,p.y);if(p.y>fl)discard;float a=.62+.36*k;vec3 g=uGlow*exp(-dot(p-vec2(0.,fl-.16),(p-vec2(0.,fl-.16))*vec2(.7,20.)))*.34;
-  float gr=smoothstep(.985,1.,cos(p.x/(1.05-p.y)*34.))*.05;o=vec4(vec3(.012,.018,.03)*a+g+gr*k*uGlow,a);return;}
+  float gr=smoothstep(.985,1.,cos(p.x/(1.05-p.y)*34.))*.05;
+  if(uE.z>.5){// a real car stands on it: shade below the floor and at every tyre
+   float z=uE.y*uE.x/min(p.y-uE.w,-1e-3);vec2 q=shadeOf(z,p.x/uE.x*z,car[0],cm[0],true);float t=q.x*q.y;g=uGlow*exp(-pow(length(vec2(p.x/uE.x*z-car[0].y,z-car[0].x)*vec2(.9,.55)),2.)*.22)*.30*q.y;
+   o=vec4((vec3(.012,.018,.03)*a+gr*k*uGlow+vec3(.02,.028,.04)*exp(-abs(z-car[0].x)*.12))*t+g*mix(.25,1.,q.x),1.-(1.-a)*mix(.25,1.,t));return;}
+  o=vec4(vec3(.012,.018,.03)*a+g+gr*k*uGlow,a);return;}
  c=mix(vec3(.008,.013,.026),vec3(.035,.06,.11),exp(-dot(p-vec2(0.,.1),p-vec2(0.,.1))*.7));
  float st=0.;for(int i=0;i<5;i++){float x=(float(i)-2.)*.92;float d=abs(p.x-x-p.y*.22);st+=smoothstep(.035,.0,d)*smoothstep(-.5,.2,p.y)*smoothstep(1.05,.5,p.y);st+=exp(-d*7.)*.1;}
  c+=mix(vec3(.4,.7,1.),uGlow,.5)*st*.42;c+=uGlow*exp(-abs(p.y-fl)*9.)*.07;o=vec4(c,1.);}`,
@@ -1235,6 +1283,7 @@ void main(){vec3 halo=texture(uBloom,vT).rgb*.10+texture(uFar,vT).rgb*.08,s=vec3
  o=vec4(s,1.);}`,
   };
 
+  Object.assign(S, vtWet.shaders, GLCars.shaders);
   function source(name, t) {
     const p = S[name],
       d = `#define T ${t}\n`;

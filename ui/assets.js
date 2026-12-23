@@ -7,7 +7,8 @@ const assets = (() => {
   const pics = {},
     jobs = {},
     local = location.protocol === 'file:',
-    embedded = () => typeof vtFiles !== 'undefined';
+    embedded = () => typeof vtFiles !== 'undefined',
+    solid = (name) => /^car-\d-m$/.test(name);
   const url = (name) => (embedded() ? vtFiles[name] : 'art/' + name + '.webp');
   const BODIES = [['car6', 'car6n'], ['bodya', 'bodyan'], ['bodyb', 'bodybn'], ['bodyc', 'bodycn']],
     WORLDS = [['signs', 'koi', 'trees', 'facades', 'shops'], ['trees', 'town', 'cliff'], ['hull']],
@@ -22,7 +23,8 @@ const assets = (() => {
       if (!local && !embedded()) i.crossOrigin = 'anonymous';
       i.decoding = 'async';
       i.onload = () => {
-        const done = () => yes((pics[name] = i));
+        // A car model comes as a picture and leaves as numbers, see gl-cars.js
+        const done = () => (solid(name) ? GLCars.unpack(i).then((m) => Promise.all(Object.values(m.info.relief || {}).map((n) => load(n.replace(/\.\w+$/, '')))).then(() => yes((pics[name] = m))), no) : yes((pics[name] = i)));
         i.decode ? i.decode().then(done, done) : done();
       };
       i.onerror = no;
@@ -37,17 +39,20 @@ const assets = (() => {
         .catch(() => new Promise((y) => setTimeout(y, 700)).then(() => once(name)))
         .catch(() => {
           delete jobs[name];
-          return null;
+          // Without its model a car is drawn from its six pictures
+          return solid(name) ? Promise.all(BODIES.flatMap((v, b) => (body[b][0] === name ? v.map(load) : []))).then(() => null) : null;
         }));
   }
   const bodyOf = (load_, wing) => {
     const b = rigs[load_[0]]?.body || 0;
     return b === 0 && wing ? 1 : b;
   };
+  const place = (t) => [MOODS[courses[t].mood], ...WORLDS[courses[t].world]],
+    // Models: drawn body 0 is model 0 with its big wing, 1 the same without
+    body = [0, 0, 1, 2].map((n) => ['car-' + n + '-m']);
   function forCourse(t, cars = []) {
-    const c = courses[t],
-      list = [MOODS[c.mood], ...WORLDS[c.world], ...BODIES[0]];
-    for (const v of cars) list.push(...BODIES[bodyOf(v.load, v.m && v.m.parts[4] != null)]);
+    const list = [...place(t), ...body[0]];
+    for (const v of cars) list.push(...body[bodyOf(v.load, v.m && v.m.parts[4] != null)]);
     return [...new Set(list)];
   }
   return {
@@ -57,7 +62,9 @@ const assets = (() => {
     folder: () => local && !embedded(),
     BODIES,
     MOODS,
+    body,
     bodyOf,
+    place,
     forCourse,
     ready: (list) => list.every((n) => pics[n]),
     all: (list, tell) => {
