@@ -37,6 +37,7 @@
 //                     and values that change on the way: drift=0~-.8 or x=1~4~2 (evenly spread, soft)
 //   --warm 90         pictures driven before the first one is kept (springs, spray, trails)
 //   --hud             with the instruments of the game (single pictures only)
+//   --lang en         language of the words
 //   --dark            no lens and film effects: --post 0
 //   --cost 240        no picture: mean time of the graphics card and of the script
 //   --real 6          no staging: a race of that many seconds, driven by a simple driver
@@ -50,7 +51,7 @@ const { chromium } = require((() => {
   return fs.existsSync(near) ? near : 'playwright';
 })());
 const argv = process.argv.slice(2),
-  VALUED = 'size scale strip every cols cam crop zoom warm cost real ui eval post dpr quality against turns profile film fps rate'.split(' ');
+  VALUED = 'size lang scale strip every cols cam crop zoom warm cost real ui eval post dpr quality against turns profile film fps rate'.split(' ');
 const given = {},
   rest = [];
 for (let i = 0; i < argv.length; i++) {
@@ -445,7 +446,7 @@ srv.listen(0, '127.0.0.1', async () => {
       }
       return;
     }
-    if (given.low) await p.addInitScript(() => localStorage.setItem('vectrail_v1', '{"low":true}'));
+    if (given.low || given.lang) await p.addInitScript((o) => localStorage.setItem('vectrail_v1', JSON.stringify(o)), { low: !!given.low, lang: given.lang || '' });
     await p.goto('http://127.0.0.1:' + srv.address().port + '/');
     await p.waitForFunction(() => readyArt, null, { timeout: 60000 });
     if (!(await p.evaluate(() => gl3d.on))) throw Error('The game runs without WebGL here. ' + errs.join(' | '));
@@ -557,7 +558,7 @@ srv.listen(0, '127.0.0.1', async () => {
       if (given.hud) {
         await p.evaluate(() => {
           lastHUD = -1e9;
-          hud(active, active.cars[0], performance.now());
+          hud(active, active.cars[0], performance.now(), false);
           return new Promise((y) => requestAnimationFrame(() => (vtDrive.shot(0), y())));
         });
         await p.screenshot({ path: file });

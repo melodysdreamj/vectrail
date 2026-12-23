@@ -9,8 +9,8 @@ Drift through a rainy Seoul, jump between islands and race along a tilted orbita
 ## Start a race
 
 - **Career** — Press **Start race**. The next event starts at once and every win opens another one.
-- **Solo** — Download [VECTRAIL.html](https://github.com/melodysdreamj/vectrail/releases/download/v2.0.0/VECTRAIL.html) and open it in a browser. You can also open `ui/index.html` from a checkout.
-- **Multiplayer** — A server administrator installs [vectrail-2.0.0.zip](https://github.com/melodysdreamj/vectrail/releases/download/v2.0.0/vectrail-2.0.0.zip) from the Apps section in Leafen. Open VECTRAIL, select a track and choose **Multiplayer → Create room**. Other members can join with the eight-character code.
+- **Solo** — Download [VECTRAIL.html](https://github.com/melodysdreamj/vectrail/releases/download/v2.1.0/VECTRAIL.html) and open it in a browser. You can also open `ui/index.html` from a checkout.
+- **Multiplayer** — A server administrator installs [vectrail-2.1.0.zip](https://github.com/melodysdreamj/vectrail/releases/download/v2.1.0/vectrail-2.1.0.zip) from the Apps section in Leafen. Open VECTRAIL, select a track and choose **Multiplayer → Create room**. Other members can join with the eight-character code.
 - **Guests** — If the server allows guest links, the host can invite up to three guests for two hours. Everyone needs access to the server. The host runs the simulation and must keep the game open. Computer drivers take empty seats.
 
 The globe menu offers 58 languages. The standalone game starts in Korean. The Leafen edition uses the account language when available. Some translations are machine-assisted.
@@ -99,7 +99,7 @@ With the Leafen CLI and Go 1.27.5 on your path, run this command at the reposito
 leafen app build . -o ../vectrail-unsigned.zip
 ```
 
-The CLI compiles the Go worker to WebAssembly and bundles the browser files from `ui/`. A local build is unsigned. The game draws a 3D world with vehicle sprites in WebGL2. Without WebGL2 it falls back to a Canvas 2D view with projected road geometry and layered scenery. The app uses fullscreen and clipboard write for player actions. See the [asset and SDK notices](ui/notice.txt) for included components.
+The CLI compiles the Go worker to WebAssembly and bundles the browser files from `ui/`. A local build is unsigned. The game draws a 3D world with modelled cars in WebGL2. Without WebGL2 it falls back to a Canvas 2D view with projected road geometry and layered scenery. The app uses fullscreen and clipboard write for player actions. See the [asset and SDK notices](ui/notice.txt) for included components.
 
 Pictures are WebP files in `ui/art` and are loaded only when a screen needs them. Their prompts are in `tools/art/prompts.json`. Node.js runs the tools:
 
