@@ -582,7 +582,17 @@ function lobby() {
   updateSeats();
   if (link) showLink();
 }
+// A room shows any course with any standard car. Their pictures come in while the
+// lobby is open; true once they are there, or cannot be had.
+let brought = -1;
+function pictured(t) {
+  const list = gl3d.on ? assets.forCourse(t, [0, 1, 2].map((rig) => ({ load: [rig] }))) : [];
+  if (brought === t || assets.ready(list)) return true;
+  assets.all(list).then(() => (brought = t));
+  return false;
+}
 function updateSeats() {
+  pictured(track);
   if (!$('slots')) return;
   put(
     'slots',
@@ -690,6 +700,7 @@ function onNet(msg) {
   if (frame.stage === 'race') {
     recordRun(g, g.cars[mine]);
     if (stage !== 'race') {
+      if (!readyArt || !pictured(g.t)) return;
       idx = mine;
       enter(g);
     } else {
@@ -828,7 +839,7 @@ function launch() {
     begin(race(track, [opts.load]));
     return;
   }
-  if (!readyArt) {
+  if (!readyArt || !pictured(track)) {
     toast('loading');
     return;
   }
